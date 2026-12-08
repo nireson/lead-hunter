@@ -1,0 +1,119 @@
+{
+ "errorcode": 0,
+ "msg": "Webservice Succeeds",
+ "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.IklMTldzS21lQTdSK2lDMVdnczJaWStRUkQ3ZWdRYmtRRnZKaDRrY0R1NE09Ig.Fu1Xn7BPhIaWWEUiWgcacETC2-AwjNCA9bt1YXN1Xis",
+ "data": {
+  "id": 364310,
+  "revision": 0,
+  "opportunityNumber": "20270505-ECD",
+  "opportunityTitle": "Curriculum Development: Western Civilization",
+  "owningAgencyCode": "NEH",
+  "publisherUid": "7918709660152740551177329984216347547",
+  "flag2006": "N",
+  "opportunityCategory": {
+   "category": "D",
+   "description": "Discretionary"
+  },
+  "agencyDetails": {
+   "code": "NEH",
+   "seed": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyCode": "NEH",
+   "topAgencyCode": "NEH"
+  },
+  "topAgencyDetails": {
+   "code": "NEH",
+   "seed": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyCode": "NEH",
+   "topAgencyCode": "NEH"
+  },
+  "forecast": {
+   "opportunityId": 364310,
+   "version": 1,
+   "postingDate": "Nov 25, 2026 12:00:00 AM EST",
+   "forecastDesc": "The purpose of this program is to support formal education by strengthening the teaching and study of the humanities at institutions of higher education. Projects must be focused on Western civilization, American history, American government and civics, and/or the Great Books tradition.",
+   "costSharing": false,
+   "numberOfAwards": "10",
+   "estimatedFunding": "7000000",
+   "awardCeiling": "750000",
+   "awardFloor": "1",
+   "fundingDescLinkUrl": "https://www.neh.gov/program/curriculum-development-western-civilization",
+   "fundingDescLinkDesc": "https://www.neh.gov/program/curriculum-development-western-civilization",
+   "agencyCode": "NEH",
+   "applicantEligibilityDesc": "Only accredited institutions of higher education (public or nonprofit) may apply.",
+   "estSynopsisPostingDate": "Feb 17, 2027 12:00:00 AM EST",
+   "estApplicationResponseDate": "May 05, 2027 12:00:00 AM EDT",
+   "estAwardDate": "Feb 15, 2028 12:00:00 AM EST",
+   "estProjectStartDate": "Mar 01, 2028 12:00:00 AM EST",
+   "fiscalYear": 2028,
+   "createTimeStamp": "Nov 25, 2026 10:40:30 AM EST",
+   "createdDate": "Nov 25, 2026 10:40:30 AM EST",
+   "lastUpdatedDate": "Nov 25, 2026 10:40:30 AM EST",
+   "agencyDetails": {
+    "code": "NEH",
+    "seed": "NEH",
+    "agencyName": "National Endowment for the Humanities",
+    "agencyCode": "NEH",
+    "topAgencyCode": "NEH"
+   },
+   "estimatedFundingFormatted": "7,000,000",
+   "awardCeilingFormatted": "750,000",
+   "awardFloorFormatted": "1",
+   "applicantTypes": [
+    {
+     "id": "20",
+     "description": "Private institutions of higher education"
+    },
+    {
+     "id": "06",
+     "description": "Public and State controlled institutions of higher education"
+    }
+   ],
+   "fundingInstruments": [
+    {
+     "id": "G",
+     "description": "Grant"
+    }
+   ],
+   "fundingActivityCategories": [
+    {
+     "id": "HU",
+     "description": "Humanities"
+    }
+   ],
+   "postingDateStr": "2026-11-25-00-00-00",
+   "estSynopsisPostingDateStr": "2027-02-17-00-00-00",
+   "estApplicationResponseDateStr": "2027-05-05-00-00-00",
+   "estAwardDateStr": "2028-02-15-00-00-00",
+   "estProjectStartDateStr": "2028-03-01-00-00-00",
+   "createTimeStampStr": "2026-11-25-10-40-30"
+  },
+  "synopsisAttachmentFolders": [],
+  "synopsisDocumentURLs": [],
+  "synAttChangeComments": [],
+  "cfdas": [
+   {
+    "id": 436231,
+    "opportunityId": 364310,
+    "cfdaNumber": "45.038",
+    "programTitle": "National Endowment for the Humanities: Curriculum Development"
+   }
+  ],
+  "opportunityHistoryDetails": [],
+  "opportunityPkgs": [],
+  "closedOpportunityPkgs": [],
+  "synopsisModifiedFields": [],
+  "forecastModifiedFields": [],
+  "errorMessages": [],
+  "synPostDateInPast": true,
+  "docType": "forecast",
+  "forecastHistCount": 0,
+  "synopsisHistCount": 0,
+  "assistCompatible": false,
+  "assistURL": "",
+  "relatedOpps": [],
+  "draftMode": "N",
+  "ost": "FORECASTED"
+ }
+}

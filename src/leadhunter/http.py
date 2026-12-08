@@ -17,6 +17,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
@@ -69,6 +70,9 @@ class PoliteClient:
         self._sleep = sleep
         self._clock = clock
         self._hosts: dict[str, _HostState] = {}
+        # Large downloads (the SAM.gov extract) are cached only for live network runs;
+        # a replayed snapshot must never be mistaken for today's file.
+        self.caching = transport is None
         # Posting pages read for thin feed items, reused by the link check.
         self._pages: dict[str, httpx.Response] = {}
         self._client = httpx.AsyncClient(
@@ -107,6 +111,39 @@ class PoliteClient:
         response = await self.get(url)
         self._pages[url] = response
         return response
+
+    async def download(self, url: str, dest: Path) -> int:
+        """Stream a large file (the SAM.gov extract) to ``dest``. Returns bytes written.
+
+        Same robots and spacing rules as ``get``. The file is written next to ``dest``
+        and renamed when complete, so a dropped connection never leaves half a file
+        that looks like a good cache.
+        """
+        await self._check_allowed(url)
+        host = self._host(url)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        partial = dest.with_name(dest.name + ".part")
+        written = 0
+        async with host.lock:
+            if host.last_request is not None:
+                wait = self._delay_for(url) - (self._clock() - host.last_request)
+                if wait > 0:
+                    await self._sleep(wait)
+            try:
+                timeout = httpx.Timeout(self.settings.timeout_seconds, read=120.0)
+                async with self._client.stream("GET", url, timeout=timeout) as response:
+                    response.raise_for_status()
+                    with partial.open("wb") as fh:
+                        async for chunk in response.aiter_bytes(1 << 20):
+                            fh.write(chunk)
+                            written += len(chunk)
+            except BaseException:
+                partial.unlink(missing_ok=True)
+                raise
+            finally:
+                host.last_request = self._clock()
+        partial.replace(dest)
+        return written
 
     async def post_json(self, url: str, payload: dict[str, Any]) -> httpx.Response:
         """POST a JSON body to a search API, with the same robots, spacing and retry rules."""

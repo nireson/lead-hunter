@@ -1,0 +1,69 @@
+# Public bids for a small site-work and grounds contractor in Southern California.
+#
+# Two keyless government sources, both free to use:
+#   - SAM.gov's daily public extract of federal contract notices (GSA). The file is
+#     about 230 MB; it is downloaded at most once a day into .lead-hunter/cache.
+#   - LA RAMP open bids (City and County of Los Angeles, LADWP, LAUSD, the ports).
+#
+# Every morning you get a workbook of open bids for your kind of work, soonest due
+# first. Notices past their due date, and older copies of amended notices, are
+# dropped in code before the model reads anything.
+#
+# Point it at your own area in five steps:
+#   1. Rewrite the profile below in your own words: the work you do and don't do.
+#   2. Change `states:` to the state(s) you work in.
+#   3. Swap the NAICS codes for your trade (look yours up at census.gov/naics).
+#   4. Replace the LA RAMP source with your city or county: a bid RSS feed (type: rss)
+#      or an open-data bid list. docs/ has a guide to finding one.
+#   5. Run `lead-hunter run -c your-file.yaml --ollama qwen3.5:9b` and check the
+#      Filtered out sheet to tune the profile.
+profile:
+  name: Public bids for a small site-work and grounds contractor (Southern California)
+  description: |
+    A small contractor in Southern California with a crew of 10 to 20. We do
+    landscaping and grounds maintenance, tree work, irrigation, grading and
+    excavation, asphalt paving and patching, concrete flatwork (sidewalks, curbs,
+    ramps), storm drains and green-street work, fencing, erosion control, trail
+    and road repair, street sweeping, and small demolition or site clearing.
+    We want public bids, quotes and requests for qualifications for that kind of
+    work anywhere in California. Sources-sought notices are fine too.
+    Not new buildings, not interior work (HVAC, electrical, fire alarms, flooring,
+    roofing), not engineering or design services, not supplies we would only sell.
+
+criteria:
+  lookback_days: 45
+  lead_types: [rfp, contract, other]
+  min_confidence: 0.6
+
+llm:
+  model: claude-haiku-5-5
+  batch_size: 8
+
+http:
+  min_delay_seconds: 2
+
+output:
+  path: "output/site-contractor-{date}.xlsx"
+
+sources:
+  # Federal notices for work performed in California, by industry code:
+  - type: samgov
+    name: SAM.gov - federal site work in California
+    naics:
+      - "561730"  # landscaping and grounds maintenance
+      - "2389"    # site preparation, other specialty trades (2389xx)
+      - "237310"  # highway, street and bridge work, paving
+      - "237990"  # other heavy and civil work (trails, levees, small bridges)
+      - "238990"  # all other specialty trade contractors
+    states: [CA]
+    notice_types: [solicitation, combined_synopsis, presolicitation, sources_sought]
+
+  # Los Angeles region open bids. RAMP gives only titles, so keywords keep the list
+  # to site work before the model sees it.
+  - type: la_ramp
+    name: LA RAMP - open bids (LA region)
+    categories: [Construction, Personal Services]
+    keywords: [landscape, landscaping, grounds, tree, trees, irrigation, paving, asphalt,
+               concrete, sidewalk, sidewalks, curb, grading, excavation, street, streets,
+               storm, drain, drainage, green streets, fence, fencing, erosion, trail,
+               demolition, sweeping, weed, brush, parking lot, site work]

@@ -1,0 +1,68 @@
+# Contracts and grants for a small video production studio.
+#
+# Four keyless government sources, all free to use:
+#   - SAM.gov's daily public extract of federal contract notices (GSA), filtered to
+#     video, photography, design and advertising industry codes, nationwide.
+#   - Grants.gov arts and humanities programs (NEA, NEH and others).
+#   - NYC City Record solicitations and LA RAMP open bids, filtered by keyword.
+#
+# Federal video work is sparse: a few new notices a week. Most mornings the
+# workbook has a handful of leads, not dozens, and that is the honest number.
+# Notices past their due date, re-posts of the same solicitation and grant
+# forecasts that never opened are dropped in code before the model reads anything.
+profile:
+  name: Contracts and grants for a small video production studio
+  description: |
+    A video production studio with four people. We make documentaries, training
+    and outreach videos, public service announcements, event and conference
+    coverage, photography, motion graphics and animation, and the design work
+    around them. We want contracts, bids and requests for quotes for that work
+    from any government agency (we travel or work remotely), outreach and
+    advertising campaigns where video is a main part, and grants or awards that
+    fund film, documentary or media projects a small for-profit studio can apply
+    for or join as the production partner.
+    Not broadcast equipment or AV installation, not printing or signs, not staff jobs.
+
+criteria:
+  lookback_days: 60
+  lead_types: [rfp, contract, grant, freelance, other]
+  min_confidence: 0.6
+
+llm:
+  model: claude-haiku-5-5
+  batch_size: 8
+  max_chars_per_lead: 5000
+
+http:
+  min_delay_seconds: 2
+
+output:
+  path: "output/video-studio-{date}.xlsx"
+
+sources:
+  - type: samgov
+    name: SAM.gov - federal video, photo and design work
+    naics:
+      - "512110"  # motion picture and video production
+      - "512191"  # teleproduction and other postproduction
+      - "541430"  # graphic design
+      - "541810"  # advertising agencies
+      - "541820"  # public relations
+      - "541922"  # commercial photography
+    notice_types: [solicitation, combined_synopsis, presolicitation, sources_sought]
+
+  - type: grantsgov
+    name: Grants.gov - arts and humanities
+    categories: [arts, humanities]
+    limit: 25
+
+  - type: nyc_city_record
+    name: NYC City Record - media solicitations
+    keywords: &media [video, videos, film, filming, documentary, photography, photographer,
+                      media, multimedia, communications, outreach, advertising, marketing,
+                      animation, graphic design, public service announcement, broadcast,
+                      video production, creative services]
+
+  - type: la_ramp
+    name: LA RAMP - media and outreach bids
+    keywords: *media

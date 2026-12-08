@@ -109,6 +109,16 @@ class RawLead(BaseModel):
     thin: bool = False
     page_text: str | None = None
     page_deadline: date | None = None
+    # Structured fields from bid and grant sources (SAM.gov, NYC, LA, Grants.gov). A due
+    # date from the source is checked in code before the model is called.
+    due_date: date | None = None
+    due_at: datetime | None = None  # when the source gives a time as well
+    open_ended: bool = False  # the source says there is no fixed close date
+    forecast: bool = False  # announced, not open for applications yet
+    solicitation_id: str | None = None  # Sol#, PIN, opportunity number: amendments share it
+    # The source lists only currently open items (LA RAMP), so how long ago one was
+    # posted doesn't matter: the lookback window is not applied to it.
+    open_listing: bool = False
 
     @property
     def fingerprint(self) -> str:
@@ -138,6 +148,7 @@ class Lead(BaseModel):
     location: str | None = None
     deadline: date | None = None
     deadline_from_page: bool = False  # read in code from the posting page, not the model
+    deadline_from_source: bool = False  # a structured due date from the source itself
     posted_on: date | None = None
     tags: list[str] = Field(default_factory=list)
     match_reason: str | None = None
@@ -161,7 +172,7 @@ class Lead(BaseModel):
 class Rejection(BaseModel):
     """A lead that was dropped, and why. Written to the 'Filtered out' sheet."""
 
-    stage: str  # keywords, model, criteria, duplicate, link check
+    stage: str  # keywords, closed, repost, model, criteria, duplicate, link check
     reason: str
     title: str
     organization: str = ""
@@ -174,6 +185,7 @@ class SourceResult(BaseModel):
 
     source: str
     leads: list[RawLead] = Field(default_factory=list)
+    rejected: list[Rejection] = Field(default_factory=list)  # dropped by the source's keywords
     errors: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)  # read, but something looked off
     too_old: int = 0  # items the source had that were older than lookback_days
@@ -187,6 +199,7 @@ class SourceStats(BaseModel):
     too_old: int = 0
     over_limit: int = 0
     undated: int = 0
+    off_keywords: int = 0  # dropped by the source's own keywords
     error: str | None = None
 
 
@@ -195,6 +208,8 @@ class RunSummary(BaseModel):
     finished_at: datetime | None = None
     raw_leads: int = 0
     after_prefilter: int = 0
+    closed_before_model: int = 0  # past their due date per the source, dropped before the model
+    reposts_collapsed: int = 0  # amendments and re-posts folded into the newest notice
     after_seen_filter: int = 0
     sent_to_model: int = 0  # after llm.max_items_per_run
     thin_items: int = 0  # items with almost no text of their own

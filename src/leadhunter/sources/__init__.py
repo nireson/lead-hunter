@@ -16,14 +16,19 @@ import httpx
 from leadhunter.config import (
     GrantsGovSource,
     HackerNewsSource,
+    LARampSource,
     MastodonSource,
+    NYCCityRecordSource,
     RSSSource,
+    SamGovSource,
     SourceConfig,
     SubstackSource,
 )
+from leadhunter.filters import keyword_pattern
 from leadhunter.http import HostUnreachable, PoliteClient, RobotsDisallowed
-from leadhunter.models import RawLead, SourceResult
-from leadhunter.sources import grantsgov, hackernews, mastodon, rss
+from leadhunter.models import RawLead, Rejection, SourceResult
+from leadhunter.sources import grantsgov, hackernews, mastodon, rss, samgov, socrata
+from leadhunter.text import clean_title
 
 logger = logging.getLogger(__name__)
 
@@ -58,9 +63,15 @@ async def collect_from(
             leads = await hackernews.collect(source, client, cutoff, stats=stats)
         elif isinstance(source, GrantsGovSource):
             leads = await grantsgov.collect(source, client, cutoff, stats=stats)
+        elif isinstance(source, SamGovSource):
+            leads = await samgov.collect(source, client, cutoff, stats=stats)
+        elif isinstance(source, NYCCityRecordSource):
+            leads = await socrata.collect_nyc(source, client, cutoff, stats=stats)
+        elif isinstance(source, LARampSource):
+            leads = await socrata.collect_la(source, client, cutoff, stats=stats)
         else:  # pragma: no cover - the config union makes this unreachable
             raise TypeError(f"Unknown source type: {type(source).__name__}")
-        result.leads = leads
+        result.leads, result.rejected = apply_source_keywords(leads, source.keywords)
     except Exception as exc:  # one bad source must not sink the run
         result.errors.append(f"{name}: {describe_error(exc)}")
         # Expected failures are already explained in one line; keep tracebacks for bugs.
@@ -74,6 +85,32 @@ async def collect_from(
     noun = "item" if len(result.leads) == 1 else "items"
     logger.info("%s: %d %s in %.1fs", name, len(result.leads), noun, result.seconds)
     return result
+
+
+def apply_source_keywords(
+    leads: list[RawLead], keywords: list[str]
+) -> tuple[list[RawLead], list[Rejection]]:
+    """Keep items that mention one of the source's own keywords; list the rest."""
+    pattern = keyword_pattern(keywords)
+    if pattern is None:
+        return leads, []
+    kept: list[RawLead] = []
+    dropped: list[Rejection] = []
+    for lead in leads:
+        if pattern.search(f"{lead.title or ''}\n{lead.text}"):
+            kept.append(lead)
+        else:
+            dropped.append(
+                Rejection(
+                    stage="keywords",
+                    reason="none of this source's keywords appear",
+                    title=clean_title(lead.title or lead.text.split("\n", 1)[0][:80]),
+                    organization=lead.author or "",
+                    source=lead.source,
+                    url=lead.url,
+                )
+            )
+    return kept, dropped
 
 
 def describe_error(exc: Exception) -> str:

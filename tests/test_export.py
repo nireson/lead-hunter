@@ -48,7 +48,7 @@ def test_workbook_layout_and_ordering(tmp_path: Path) -> None:
     link = cell(2, "Link")
     assert link.value == "Open posting"
     assert link.hyperlink is not None and link.hyperlink.target == "https://example.org/b"
-    assert cell(2, "Summary").alignment.vertical == "top"
+    assert cell(2, "Summary (model)").alignment.vertical == "top"
     assert cell(2, "Type").alignment.vertical == "top"
 
     assert wb["Pay stated"].max_row == 3

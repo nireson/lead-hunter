@@ -10,9 +10,11 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from datetime import date, datetime
+from difflib import SequenceMatcher
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from leadhunter.config import Criteria
+from leadhunter.duedates import closed_reason, stale_forecast_reason
 from leadhunter.models import NOT_NAMED, Lead, RawLead, Rejection, RemoteStatus
 from leadhunter.text import clean_title, find_urls, split_text
 
@@ -27,16 +29,34 @@ def prefilter(
     criteria: Criteria,
     cutoff: datetime,
     rejected: list[Rejection] | None = None,
+    *,
+    now: datetime | None = None,
 ) -> list[RawLead]:
-    """Drop old leads and apply include/exclude keywords. Cheap, so it runs first."""
+    """Drop old, closed and stale items and apply include/exclude keywords.
+
+    Cheap, so it runs before the model. With ``now`` given, an item whose source
+    gives a due date that has passed is dropped here ("closed 2026-12-04, per
+    source"), as is a grant forecast that was announced long ago and never opened.
+    """
     include = keyword_pattern(criteria.include_keywords)
     exclude = keyword_pattern(criteria.exclude_keywords)
     kept: list[RawLead] = []
     for lead in leads:
         reason = None
+        stage = "keywords"
         haystack = f"{lead.title or ''}\n{lead.text}"
-        if lead.published_at is not None and lead.published_at < cutoff:
+        if now is not None and (
+            stale := stale_forecast_reason(lead, now, criteria.max_forecast_age_days)
+        ):
+            reason, stage = stale, "closed"
+        elif lead.published_at is not None and lead.published_at < cutoff and not lead.open_listing:
             reason = f"posted {lead.published_at.date()}, before the lookback window"
+        elif (
+            now is not None
+            and criteria.drop_past_deadlines
+            and (closed := closed_reason(lead, now))
+        ):
+            reason, stage = closed, "closed"
         elif include is not None and not include.search(haystack):
             reason = "none of include_keywords appear"
         elif exclude is not None and not lead.roundup and (match := exclude.search(haystack)):
@@ -46,13 +66,154 @@ def prefilter(
         if reason is None:
             kept.append(lead)
         elif rejected is not None:
-            rejected.append(_raw_rejection(lead, "keywords", reason))
+            rejected.append(_raw_rejection(lead, stage, reason))
     return kept
 
 
 def _raw_rejection(lead: RawLead, stage: str, reason: str) -> Rejection:
     title = clean_title(lead.title or lead.text.split("\n", 1)[0][:80])
-    return Rejection(stage=stage, reason=reason, title=title, source=lead.source, url=lead.url)
+    return Rejection(
+        stage=stage,
+        reason=reason,
+        title=title,
+        organization=lead.author or "",
+        source=lead.source,
+        url=lead.url,
+    )
+
+
+# "Bid Extension: ...", "Correction: ...", "Amendment 2 - ...", and SAM.gov's product or
+# service code prefix ("Z1DZ--", "S208--"), none of which change which bid it is.
+_REPOST_PREFIX = re.compile(
+    r"^\s*(?:(?:bid extension(?:\s*#?\d+)?|correction|amendment(?:\s*#?\s*\d+)?|amended"
+    r"|addendum(?:\s*#?\d+)?|re-?bid|re-?posted|re-?issued?|update[d]?|revised)\s*[:\-\u2013]\s*"
+    r"|[A-Z0-9]{1,6}\s*--\s*)",
+    re.I,
+)
+REPOST_SIMILARITY = 0.5
+# SAM.gov notices that had to be republished get a "1-" in front of the same number
+# ("1305M327Q0055" -> "1-1305M327Q0055"), seen in the 2026-12-08 extract.
+_REPUBLISHED = re.compile(r"^\d{1,2}-(?=[A-Za-z0-9]{8,}$)")
+
+
+def solicitation_key(value: str | None) -> str:
+    return _squash(_REPUBLISHED.sub("", (value or "").strip()))
+
+
+def related_ids(a: str, b: str) -> bool:
+    """Ids that allow two same-titled notices to be one bid.
+
+    Either notice has no number, or the numbers differ only in the last two
+    characters: the VA posted Riverside National Cemetery grounds maintenance as
+    36C78626R501200012, ...13, ...14 and ...15. Two offices of one department that
+    both post "Grounds Maintenance Services" under unrelated numbers stay separate.
+    """
+    if not a or not b or a == b:
+        return True
+    if len(a) != len(b) or len(a) < 6:
+        return False
+    return a[:-2] == b[:-2]
+
+
+def similar_titles(a: str, b: str) -> bool:
+    """Same bid in different words: close spelling, or most words of the shorter shared.
+
+    "NWS WFO Hanford (HNX) Landscaping Services" and "Landscaping services for the
+    National Weather Service (NWS) Weather Forecast Office HNX in Hanford, CA" share
+    5 of the first title's 6 words, though their spelling ratio is low.
+    """
+    if not a or not b:
+        return False
+    if SequenceMatcher(None, a, b).ratio() >= REPOST_SIMILARITY:
+        return True
+    words_a = {w for w in a.split() if len(w) >= 3}
+    words_b = {w for w in b.split() if len(w) >= 3}
+    if not words_a or not words_b:
+        return False
+    return len(words_a & words_b) / min(len(words_a), len(words_b)) >= 0.6
+
+
+def base_title(title: str) -> str:
+    """A notice title without re-post prefixes, squashed for comparison."""
+    previous = None
+    while previous != title:
+        previous, title = title, _REPOST_PREFIX.sub("", title, count=1)
+    return _squash(title)
+
+
+def collapse_reposts(
+    leads: Iterable[RawLead], rejected: list[Rejection] | None = None
+) -> list[RawLead]:
+    """Fold amendments and re-posts of the same solicitation into the newest notice.
+
+    Bid lists post the same solicitation again when it changes: SAM.gov adds a row
+    per amendment under the same solicitation number, and NYC's City Record runs
+    "Bid Extension:" and "Correction:" notices. Each would otherwise become its own
+    lead with its own (possibly superseded) due date. Two items are the same
+    solicitation when they come from the same source and either share a
+    solicitation number and have similar titles (numbers get reused for unrelated
+    bids, so the title check matters), or have the same agency and title once
+    prefixes like "Bid Extension:" are removed and no numbers that say otherwise
+    (see ``related_ids``). The newest notice is kept, because
+    it carries the current due date.
+    """
+    items = list(leads)
+    groups: dict[int, list[int]] = {}
+    owner: list[int] = list(range(len(items)))
+    by_id: dict[tuple[str, str], list[int]] = {}
+    by_title: dict[tuple[str, str, str], int] = {}
+    for i, lead in enumerate(items):
+        if lead.source_type in ("rss", "substack", "mastodon", "hackernews"):
+            continue  # feeds and posts are handled by dedupe_raw
+        title = base_title(lead.title or "")
+        match: int | None = None
+        sol = solicitation_key(lead.solicitation_id)
+        if sol:
+            for j in by_id.get((lead.source, sol), []):
+                if similar_titles(title, base_title(items[j].title or "")):
+                    match = owner[j]
+                    break
+            by_id.setdefault((lead.source, sol), []).append(i)
+        if match is None and title:
+            same = by_title.get((lead.source, _squash(lead.author or ""), title))
+            if same is not None and related_ids(sol, solicitation_key(items[same].solicitation_id)):
+                match = owner[same]
+        if match is None:
+            by_title.setdefault((lead.source, _squash(lead.author or ""), title), i)
+            groups[i] = [i]
+        else:
+            owner[i] = match
+            groups[match].append(i)
+    if not groups:
+        return items
+    out: list[RawLead] = []
+    for i, lead in enumerate(items):
+        if i in groups:
+            members = [items[k] for k in groups[i]]
+            newest = max(members, key=_notice_order)
+            out.append(newest)
+            for other in members:
+                if other is newest or rejected is None:
+                    continue
+                posted = newest.published_at.date().isoformat() if newest.published_at else "?"
+                ref = f" ({newest.solicitation_id})" if newest.solicitation_id else ""
+                rejected.append(
+                    _raw_rejection(
+                        other,
+                        "repost",
+                        f"earlier notice of the same solicitation{ref}; kept the newest, "
+                        f"posted {posted}",
+                    )
+                )
+        elif owner[i] == i:  # feed items pass straight through
+            out.append(lead)
+    return out
+
+
+def _notice_order(lead: RawLead) -> tuple[float, float]:
+    posted = lead.published_at.timestamp() if lead.published_at else 0.0
+    due = float(lead.due_date.toordinal()) if lead.due_date else 0.0
+    return (posted, due)
 
 
 def keyword_pattern(keywords: list[str]) -> re.Pattern[str] | None:

@@ -54,7 +54,15 @@ class Criteria(_Strict):
     min_confidence: float = Field(default=0.6, ge=0.0, le=1.0)
     drop_past_deadlines: bool = Field(
         default=True,
-        description="Drop leads whose deadline is before the day of the run.",
+        description="Drop leads whose deadline is before the day of the run. A due date "
+        "given by the source itself (SAM.gov, NYC, LA, Grants.gov) is checked before the "
+        "model is called; one the model reads is checked after.",
+    )
+    max_forecast_age_days: int = Field(
+        default=365,
+        ge=1,
+        description="A grant forecast announced longer ago than this, with no close date, "
+        "is treated as stale and dropped before the model.",
     )
 
 
@@ -169,6 +177,12 @@ class StateSettings(_Strict):
 class _SourceBase(_Strict):
     name: str | None = None
     enabled: bool = True
+    keywords: list[str] = Field(
+        default_factory=list,
+        description="Keep only items from this source whose title or text mentions one of "
+        "these (whole words, any case). Checked in code before the model; useful on broad "
+        "bid lists. Dropped items are listed on the Filtered out sheet.",
+    )
 
 
 class _FeedOptions(_SourceBase):
@@ -379,8 +393,151 @@ class GrantsGovSource(_SourceBase):
         return self.name or "Grants.gov" + (f": {self.keyword}" if self.keyword else "")
 
 
+SAMGOV_EXTRACT_URL = (
+    "https://s3.amazonaws.com/falextracts/Contract%20Opportunities/datagov/"
+    "ContractOpportunitiesFullCSV.csv"
+)
+# SAM.gov notice types worth a bid: the extract also lists awards and justifications.
+SAMGOV_NOTICE_TYPES = {
+    "solicitation": "Solicitation",
+    "combined_synopsis": "Combined Synopsis/Solicitation",
+    "presolicitation": "Presolicitation",
+    "sources_sought": "Sources Sought",
+    "special_notice": "Special Notice",
+}
+US_STATES = frozenset({
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN",
+    "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH",
+    "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT",
+    "VT", "VA", "WA", "WV", "WI", "WY", "PR", "GU", "VI", "AS", "MP",
+})  # fmt: skip
+
+
+class SamGovSource(_SourceBase):
+    """Federal contract opportunities from SAM.gov's public CSV extract (no key needed).
+
+    SAM.gov publishes every open notice as one CSV file (about 230 MB), refreshed
+    daily. Its terms allow downloading the extract and forbid scraping the site, so
+    this reads the file: downloaded at most once per ``max_age_hours`` into
+    ``cache_dir``, or read from ``file`` if you download it yourself.
+    """
+
+    type: Literal["samgov"]
+    naics: list[str] = Field(
+        default_factory=list,
+        description="NAICS industry codes to keep, e.g. 561730 (landscaping). A code with "
+        "fewer than 6 digits matches every code that starts with it (2389 = site prep).",
+    )
+    states: list[str] = Field(
+        default_factory=list,
+        description="Two-letter place-of-performance states, e.g. [CA]. Notices that name no "
+        "state are kept only if include_no_state is true.",
+    )
+    include_no_state: bool = Field(
+        default=False,
+        description="Keep notices with no place-of-performance state when states is set.",
+    )
+    notice_types: list[str] = Field(
+        default_factory=lambda: ["solicitation", "combined_synopsis", "presolicitation"],
+        description="Any of: " + ", ".join(SAMGOV_NOTICE_TYPES),
+    )
+    set_aside_only: bool = Field(
+        default=False, description="Keep only notices set aside for small businesses."
+    )
+    url: str = SAMGOV_EXTRACT_URL
+    file: str | None = Field(
+        default=None, description="Read this local copy of the extract instead of downloading."
+    )
+    cache_dir: str = ".lead-hunter/cache"
+    max_age_hours: float = Field(default=20.0, ge=0)
+    limit: int = Field(default=300, ge=1)
+
+    @field_validator("naics")
+    @classmethod
+    def _check_naics(cls, value: list[str]) -> list[str]:
+        out = []
+        for code in value:
+            code = str(code).strip()
+            if not re.fullmatch(r"\d{2,6}", code):
+                raise ValueError(f"NAICS codes are 2 to 6 digits, got {code!r}")
+            out.append(code)
+        return out
+
+    @field_validator("states")
+    @classmethod
+    def _check_states(cls, value: list[str]) -> list[str]:
+        out = [s.strip().upper() for s in value]
+        bad = [s for s in out if s not in US_STATES]
+        if bad:
+            raise ValueError(f"unknown state code(s) {bad}; use two-letter codes like CA, NY")
+        return out
+
+    @field_validator("notice_types")
+    @classmethod
+    def _check_types(cls, value: list[str]) -> list[str]:
+        return _pick(value, SAMGOV_NOTICE_TYPES, "notice type")
+
+    @property
+    def display_name(self) -> str:
+        return self.name or "SAM.gov contract opportunities"
+
+
+class NYCCityRecordSource(_SourceBase):
+    """New York City solicitations from the City Record Online open dataset (dg92-zbpx)."""
+
+    type: Literal["nyc_city_record"]
+    categories: list[str] = Field(
+        default_factory=list,
+        description="Keep these City Record categories, e.g. 'Construction/Construction "
+        "Services', 'Construction Related Services', 'Goods', 'Services (other than human "
+        "services)'. Empty keeps all.",
+    )
+    agencies: list[str] = Field(
+        default_factory=list, description="Keep these agencies (substring match, any case)."
+    )
+    limit: int = Field(default=500, ge=1, le=5000)
+
+    @property
+    def display_name(self) -> str:
+        return self.name or "NYC City Record solicitations"
+
+
+class LARampSource(_SourceBase):
+    """Open bids in the Los Angeles region from the LA RAMP open dataset (hf3r-utnq)."""
+
+    type: Literal["la_ramp"]
+    categories: list[str] = Field(
+        default_factory=list,
+        description="Keep these RAMP categories: Construction, Personal Services, Commodity. "
+        "Empty keeps all.",
+    )
+    departments: list[str] = Field(
+        default_factory=list,
+        description="Keep these departments (substring match), e.g. 'Los Angeles County', "
+        "'Water & Power', 'Port of Long Beach'. Empty keeps all.",
+    )
+    apply_lookback: bool = Field(
+        default=False,
+        description="RAMP lists only bids that are still open, so by default every one is "
+        "read however long ago it was posted (the seen cache skips repeats on later runs). "
+        "Set true to apply criteria.lookback_days to the posting date as well.",
+    )
+    limit: int = Field(default=1000, ge=1, le=5000)
+
+    @property
+    def display_name(self) -> str:
+        return self.name or "LA RAMP open bids"
+
+
 SourceConfig = Annotated[
-    RSSSource | SubstackSource | MastodonSource | HackerNewsSource | GrantsGovSource,
+    RSSSource
+    | SubstackSource
+    | MastodonSource
+    | HackerNewsSource
+    | GrantsGovSource
+    | SamGovSource
+    | NYCCityRecordSource
+    | LARampSource,
     Field(discriminator="type"),
 ]
 
@@ -400,7 +557,16 @@ class AppConfig(_Strict):
         return [s for s in self.sources if s.enabled]
 
 
-SOURCE_TYPES = ("rss", "substack", "mastodon", "hackernews", "grantsgov")
+SOURCE_TYPES = (
+    "rss",
+    "substack",
+    "mastodon",
+    "hackernews",
+    "grantsgov",
+    "samgov",
+    "nyc_city_record",
+    "la_ramp",
+)
 
 
 def load_config(path: Path) -> AppConfig:
@@ -438,7 +604,7 @@ def _all_field_names() -> set[str]:
     models: list[type[BaseModel]] = [
         AppConfig, Profile, Criteria, LLMSettings, HttpSettings, ValidationSettings,
         OutputSettings, StateSettings, RSSSource, SubstackSource, MastodonSource,
-        HackerNewsSource, GrantsGovSource,
+        HackerNewsSource, GrantsGovSource, SamGovSource, NYCCityRecordSource, LARampSource,
     ]  # fmt: skip
     for model in models:
         names.update(model.model_fields)

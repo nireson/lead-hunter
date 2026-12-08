@@ -1,0 +1,204 @@
+{
+ "errorcode": 0,
+ "data": {
+  "hitCount": 14,
+  "oppHits": [
+   {
+    "id": "364309",
+    "number": "20270505-TD-TR",
+    "title": "Media Projects",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "11/25/2026",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "45.036"
+    ]
+   },
+   {
+    "id": "364310",
+    "number": "20270505-ECD",
+    "title": "Curriculum Development: Western Civilization",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "11/25/2026",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "45.038"
+    ]
+   },
+   {
+    "id": "364098",
+    "number": "20261209-GE-GI-BP-BR-GGX",
+    "title": "Public Humanities Projects",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "10/16/2026",
+    "closeDate": "12/16/2026",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.041"
+    ]
+   },
+   {
+    "id": "363225",
+    "number": "DFOP0017180",
+    "title": "Annual Program Statement for U.S. Presentation at International Architecture Biennales",
+    "agencyCode": "DOS-ECA",
+    "agency": "Bureau Of Educational and Cultural Affairs",
+    "openDate": "07/17/2026",
+    "closeDate": "01/01/2099",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "19.415"
+    ]
+   },
+   {
+    "id": "361554",
+    "number": "DFOP0017204",
+    "title": "Annual Program Statement for U.S. Presentation at International Art Biennales",
+    "agencyCode": "DOS-ECA",
+    "agency": "Bureau Of Educational and Cultural Affairs",
+    "openDate": "03/19/2026",
+    "closeDate": "01/01/2099",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "19.415"
+    ]
+   },
+   {
+    "id": "361480",
+    "number": "20260511-PCS",
+    "title": "Collections Stewardship",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "03/11/2026",
+    "closeDate": "12/15/2026",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.037"
+    ]
+   },
+   {
+    "id": "358676",
+    "number": "PDS-CAIRO-001-FY25",
+    "title": "U.S. Embassy Cairo Public Diplomacy Section  Annual Program Statement",
+    "agencyCode": "DOS-EGY",
+    "agency": "U.S. Mission to Egypt",
+    "openDate": "04/23/2025",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.040"
+    ]
+   },
+   {
+    "id": "355791",
+    "number": "TIRAMERICANSPACESFY24",
+    "title": "Meet the Corner Program FY2024",
+    "agencyCode": "DOS-ALB",
+    "agency": "U.S. Mission to Albania",
+    "openDate": "08/01/2024",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.022"
+    ]
+   },
+   {
+    "id": "348303",
+    "number": "TIRYOUTHFY23",
+    "title": "Advancing Youth Activism and Engagement FY2023",
+    "agencyCode": "DOS-ALB",
+    "agency": "U.S. Mission to Albania",
+    "openDate": "05/23/2023",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.900"
+    ]
+   },
+   {
+    "id": "346737",
+    "number": "TIRCVEFY23",
+    "title": "Countering Violent Extremism Small Grants Program FY2023",
+    "agencyCode": "DOS-ALB",
+    "agency": "U.S. Mission to Albania",
+    "openDate": "03/10/2023",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.900"
+    ]
+   },
+   {
+    "id": "345645",
+    "number": "693JJ92023",
+    "title": "State Electronic Crash Data Collection",
+    "agencyCode": "DOT-NHTSA",
+    "agency": "National Highway Traffic Safety Administration",
+    "openDate": "02/02/2023",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "20.614"
+    ]
+   },
+   {
+    "id": "333764",
+    "number": "PASITALYFY2102",
+    "title": "2nd Annual Program Statement PA Italy",
+    "agencyCode": "DOS-ITA",
+    "agency": "U.S. Mission to Italy",
+    "openDate": "05/24/2021",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.040"
+    ]
+   },
+   {
+    "id": "322814",
+    "number": "AFCP20",
+    "title": "AFCP 2020 Small Grants Competition",
+    "agencyCode": "DOS-EGY",
+    "agency": "U.S. Mission to Egypt",
+    "openDate": "12/02/2019",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.025"
+    ]
+   },
+   {
+    "id": "322815",
+    "number": "AFCPLG20",
+    "title": "AFCP 2020 Small Grants Competition",
+    "agencyCode": "DOS-EGY",
+    "agency": "U.S. Mission to Egypt",
+    "openDate": "12/02/2019",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.025"
+    ]
+   }
+  ]
+ }
+}

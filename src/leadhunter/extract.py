@@ -31,6 +31,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from leadhunter.config import Criteria, LLMSettings, Profile
+from leadhunter.duedates import is_sentinel
 from leadhunter.models import (
     NOT_NAMED,
     OUTLIER_HOURLY,
@@ -450,7 +451,7 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
         )
 
     reason = clean_reason(item.match_reason)
-    forecast = bool(_FORECAST.search(raw.text))
+    forecast = raw.forecast or bool(_FORECAST.search(raw.text))
     if not item.is_opportunity and forecast and (not reason or _NOT_OPEN_YET.search(reason)):
         # The prompt says forecasts count, but a 9B model still rejects them for not being
         # open yet. Grants.gov marks them in code, so that is trusted over the model.
@@ -493,9 +494,18 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
     elif raw.page_text:
         notes.append("Details read from the posting page.")
     match_reason = " ".join(notes) or None
-    deadline = _parse_date(item.deadline)
+    # A due date the source gives as a field beats anything read from prose. A model
+    # date far in the future is a placeholder ("01/01/2099"), not a deadline.
+    model_deadline = _parse_date(item.deadline)
+    if is_sentinel(model_deadline) or raw.open_ended:
+        model_deadline = None
+    deadline = raw.due_date or model_deadline
+    deadline_from_source = raw.due_date is not None
     deadline_from_page = deadline is None and raw.page_deadline is not None
     deadline = deadline or raw.page_deadline
+    if raw.open_ended:
+        notes.append("Open-ended: the source gives no fixed close date.")
+        match_reason = " ".join(notes) or None
     return Lead(
         title=title,
         organization=organization or NOT_NAMED,
@@ -515,6 +525,7 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
         location=item.location,
         deadline=deadline,
         deadline_from_page=deadline_from_page,
+        deadline_from_source=deadline_from_source,
         posted_on=_parse_date(item.posted_on)
         or (raw.published_at.date() if raw.published_at else None),
         tags=tags,
@@ -676,8 +687,15 @@ class Parsed:
     valid: bool = True
 
 
-def parse_results(text: str, leads: list[RawLead]) -> Parsed:
-    """Parse the model's JSON. ``valid`` is False when the reply wasn't usable at all."""
+def parse_results(
+    text: str, leads: list[RawLead], recorder: dict[str, list[Any]] | None = None
+) -> Parsed:
+    """Parse the model's JSON. ``valid`` is False when the reply wasn't usable at all.
+
+    With ``recorder``, each usable answer is also stored under its item's URL (an
+    empty list for an item the model said nothing about), in the format
+    ``ReplayExtractor`` reads. That is how a real run is saved for offline replay.
+    """
     try:
         payload = json.loads(text)
     except json.JSONDecodeError as exc:
@@ -698,6 +716,10 @@ def parse_results(text: str, leads: list[RawLead]) -> Parsed:
         if not 0 <= index < len(leads):
             continue
         answered.add(index)
+        if recorder is not None:
+            recorder.setdefault(leads[index].url, []).append(
+                item.model_dump(mode="json", exclude={"index"}, exclude_none=True)
+            )
         result = extraction_to_lead(item, leads[index])
         if isinstance(result, Lead):
             out.leads.append(result)
@@ -705,6 +727,8 @@ def parse_results(text: str, leads: list[RawLead]) -> Parsed:
             out.rejected.append(result)
     for index, raw in enumerate(leads):
         if index not in answered:
+            if recorder is not None:
+                recorder.setdefault(raw.url, [])
             out.rejected.append(
                 Rejection(
                     stage="model",
@@ -772,6 +796,8 @@ class LLMExtractor:
         self.failures: list[str] = []
         # Called with (batch number, total batches) before each batch is sent.
         self.on_batch: Callable[[int, int], None] | None = None
+        # When set, every answer is stored here by item URL (see parse_results).
+        self.recorder: dict[str, list[Any]] | None = None
 
     async def extract(self, leads: list[RawLead]) -> list[Lead]:
         out: list[Lead] = []
@@ -801,7 +827,7 @@ class LLMExtractor:
         if problem is None and reply.refused:
             problem = "the model declined to answer"
         if problem is None:
-            parsed = parse_results(reply.text, batch)
+            parsed = parse_results(reply.text, batch, self.recorder)
             if parsed.valid:
                 self.processed.extend(batch)
                 self.rejected.extend(parsed.rejected)
@@ -1088,6 +1114,18 @@ class ReplayExtractor:
             recorded = self.recordings.get(lead.url)
             self.processed.append(lead)
             if recorded is None:
+                continue
+            if recorded == []:
+                # A recorded real run where the model returned nothing for this item.
+                self.rejected.append(
+                    Rejection(
+                        stage="model",
+                        reason="the model returned no result for this item",
+                        title=lead.title or truncate(lead.text, 60),
+                        source=lead.source,
+                        url=lead.url,
+                    )
+                )
                 continue
             items = recorded if isinstance(recorded, list) else [recorded]
             for item in items:

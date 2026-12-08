@@ -13,12 +13,13 @@ Sheets, in order:
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from openpyxl import Workbook
 from openpyxl.formatting.rule import DataBarRule
@@ -26,8 +27,10 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
+from leadhunter.duedates import days_left
 from leadhunter.filters import strip_tracking
 from leadhunter.models import Lead, LeadType, LinkStatus, Rejection, RunSummary
+from leadhunter.scrub import scrub_contacts
 
 # Pay notes that mean "this is a total, not a rate": shown grey like 'Not stated'.
 TOTAL_ONLY_NOTES = ("award or contract value", "project budget; no hourly rate")
@@ -67,6 +70,8 @@ STATUS_STYLE = {
 MONEY = '"$"#,##0'
 MONEY_EST = '"~$"#,##0'
 DATE = "yyyy-mm-dd"
+DUE = "mmm d, yyyy"
+DAYS = '[=0]"today";[=1]"1 day";0" days"'
 PERCENT = "0%"
 SIGNED = '+#,##0;-#,##0;""'
 
@@ -76,22 +81,26 @@ class Column:
     name: str
     width: int
     get: Callable[[Lead], object]
-    kind: str = "text"  # text, wrap, money, date, percent, link, status
+    kind: str = "text"  # text, wrap, money, date, due, days, percent, link, status
 
 
 def _hourly(value: float | None) -> float | None:
     return None if value is None else round(value)
 
 
-# Ordered by what a reader decides on: what and who, where to click, pay, then detail.
-# Summary is long, so it goes last where it can't push the link off screen.
+# Ordered by what a reader decides on: what and who, when it is due, why it fits, where
+# to click, then pay and detail. Summary is long, so it goes last.
+# Columns marked (model) hold text the language model wrote from the notice.
+WHY_COLUMN = "Why it fits (model)"
 COLUMNS: list[Column] = [
     Column("Title", 36, lambda lead: lead.title, "wrap"),
     Column("Organization", 22, lambda lead: lead.organization, "wrap"),
+    Column("Due", 13, lambda lead: lead.deadline, "due"),
+    Column("Days left", 9, lambda lead: lead.deadline, "days"),
+    Column("Type", 12, lambda lead: lead.lead_type.label),
+    Column(WHY_COLUMN, 44, lambda lead: lead.match_reason or "", "wrap"),
     Column("Link", 13, lambda lead: "Open posting", "link"),
-    Column("Link check", 22, lambda lead: lead.link_status.label, "status"),
-    Column("Type", 14, lambda lead: lead.lead_type.label),
-    Column("Deadline", 11, lambda lead: lead.deadline, "date"),
+    Column("Link check", 18, lambda lead: lead.link_status.label, "status"),
     Column("Min $/hr", 10, lambda lead: _hourly(lead.pay_hourly_min), "money"),
     Column("Max $/hr", 10, lambda lead: _hourly(lead.pay_hourly_max), "money"),
     Column("Pay as stated", 28, lambda lead: lead.pay_text, "wrap"),
@@ -101,13 +110,12 @@ COLUMNS: list[Column] = [
         9,
         lambda lead: "\u2014" if lead.lead_type in NO_REMOTE_TYPES else lead.remote.label,
     ),
-    Column("Why it matched", 40, lambda lead: lead.match_reason or "", "wrap"),
     Column("Source", 22, lambda lead: lead.source, "wrap"),
     Column("Posted", 11, lambda lead: lead.posted_on, "date"),
     Column("Confidence", 12, lambda lead: lead.confidence, "percent"),
     Column("Tags", 20, lambda lead: ", ".join(lead.tags), "wrap"),
     Column("Found", 11, lambda lead: lead.found_on, "date"),
-    Column("Summary", 60, lambda lead: lead.summary, "wrap"),
+    Column("Summary (model)", 60, lambda lead: lead.summary, "wrap"),
 ]
 # Columns that are always empty on the 'Pay not stated' sheet.
 PAY_COLUMNS = ("Min $/hr", "Max $/hr", "Pay as stated", "How $/hr was figured")
@@ -163,6 +171,13 @@ def write_workbook(
         info.generated = generated
     title = title or (info.config.profile.name if info.config else "Leads")
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Real feeds carry control characters (NYC's data has \x1a where a curly quote
+    # was) that Excel files can't hold. Clean every text field before writing.
+    leads = [_clean_model(lead) for lead in leads]
+    if info.rejected is not None:
+        info.rejected = [_clean_model(item) for item in info.rejected]
+    if info.summary is not None:
+        info.summary.errors = [_clean_text(e) for e in info.summary.errors]
     ordered = sorted(leads, key=sort_key)
 
     wb = Workbook()
@@ -189,6 +204,23 @@ def write_workbook(
     wb.active = 0
     wb.save(path)
     return path
+
+
+_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_ModelT = TypeVar("_ModelT", Lead, Rejection)
+
+
+def _clean_text(value: str) -> str:
+    return _ILLEGAL.sub(lambda m: "'" if m.group(0) == "\x1a" else "", value)
+
+
+def _clean_model(item: _ModelT) -> _ModelT:
+    update = {
+        name: _clean_text(value)
+        for name, value in item.__dict__.items()
+        if isinstance(value, str) and _ILLEGAL.search(value)
+    }
+    return item.model_copy(update=update) if update else item
 
 
 # --- lead sheets ----------------------------------------------------------------
@@ -231,7 +263,7 @@ def _write_leads(
     today = today or datetime.now(UTC).date()
     _header(ws, [(c.name, c.width) for c in COLUMNS])
     if leads and not any(lead.deadline for lead in leads):
-        hide = (*hide, "Deadline")
+        hide = (*hide, "Due", "Days left")
     for col, column in enumerate(COLUMNS, 1):
         if column.name in hide:
             ws.column_dimensions[get_column_letter(col)].hidden = True
@@ -247,7 +279,12 @@ def _write_leads(
     for row, lead in enumerate(leads, 2):
         banded = row % 2 == 1
         for col, column in enumerate(COLUMNS, 1):
-            cell = ws.cell(row=row, column=col, value=column.get(lead))  # type: ignore[arg-type]
+            value = column.get(lead)
+            if isinstance(value, str):
+                value = scrub_contacts(value)  # a last guard: sources scrub already
+            elif column.kind == "days":
+                value = days_left(lead.deadline, today)
+            cell = ws.cell(row=row, column=col, value=value)  # type: ignore[arg-type]
             cell.alignment = TOP
             cell.border = RULE
             if banded:
@@ -261,7 +298,11 @@ def _write_leads(
                     cell.font = REPEAT_FONT  # a single amount: Max just repeats Min
             elif column.kind == "date":
                 cell.number_format = DATE
-                if column.name == "Deadline" and _due_soon(lead, today):
+            elif column.kind in ("due", "days"):
+                cell.number_format = DUE if column.kind == "due" else DAYS
+                if column.kind == "days":
+                    cell.alignment = TOP_RIGHT
+                if _due_soon(lead, today):
                     cell.fill = DUE_SOON_FILL
                     cell.font = DUE_SOON_FONT
             elif column.kind == "percent":
@@ -377,15 +418,18 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
         # The first thing a reader wants: a few leads, before the run statistics.
         top = leads[:TOP_LEADS]
         show_due = any(lead.deadline for lead in top)
-        # Type last: it is short, and Deadline reads best next to Pay.
-        out.section("Top leads", "Organization", "Pay", "Deadline" if show_due else "", "Type")
+        # Bids and grants rarely state a rate: show where each came from instead of a
+        # column of "Not stated". Type last: it is short.
+        show_pay = any(lead.pay_stated for lead in top)
+        third = "Pay" if show_pay else "Source"
+        out.section("Top leads", "Organization", third, "Due" if show_due else "", "Type")
         today = _as_date(info.generated)
         for lead in top:
             values: list[object] = [
                 lead.title,
                 lead.organization,
-                _pay_summary(lead),
-                lead.deadline if show_due else None,
+                _pay_summary(lead) if show_pay else lead.source,
+                due_label(lead.deadline, today) if show_due else None,
                 lead.lead_type.label,
             ]
             out.line(*values)
@@ -396,11 +440,10 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
             link = ws.cell(row=row, column=1)
             link.hyperlink = strip_tracking(lead.best_url)
             link.font = LINK_FONT
-            if not lead.pay_stated:
+            if show_pay and not lead.pay_stated:
                 ws.cell(row=row, column=3).font = MUTED_FONT
             if show_due:
                 due = ws.cell(row=row, column=4)
-                due.number_format = DATE
                 if _due_soon(lead, today):
                     due.fill = DUE_SOON_FILL
                     due.font = DUE_SOON_FONT
@@ -408,6 +451,8 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
         note = f"{more} more on 'All leads'. " if more > 0 else ""
         out.line(note + SORT_NOTE, muted=True)
         ws.cell(row=out.row - 1, column=1).alignment = TOP  # spills across, like row 2
+        out.line(MODEL_NOTE, muted=True)
+        ws.cell(row=out.row - 1, column=1).alignment = TOP
 
     config, summary = info.config, info.summary
     if config is not None:
@@ -456,6 +501,14 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
             f"B{first_count}:B{out.row - 1}",
             DataBarRule(start_type="num", start_value=0, end_type="max", color="9DB9DA"),
         )
+        if summary.closed_before_model or summary.reposts_collapsed:
+            out.line(
+                "Dropped before the model",
+                f"{summary.closed_before_model} closed per source; "
+                f"{summary.reposts_collapsed} re-posts folded",
+                muted=True,
+            )
+            ws.cell(row=out.row - 1, column=2).alignment = TOP  # one line, spills right
         if summary.llm_input_tokens:
             out.line(
                 "LLM tokens",
@@ -473,7 +526,7 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
                 label.font = Font(color=color, bold=status is not LinkStatus.OK)
                 if fill:
                     label.fill = PatternFill(start_color=fill, end_color=fill, fill_type="solid")
-            out.line("Deadline soon", f"The deadline is {DUE_SOON_DAYS} days away or less.")
+            out.line("Due soon", f"Due in {DUE_SOON_DAYS} days or less.")
             ws.cell(row=out.row - 1, column=2).alignment = TOP
             ws.cell(row=out.row - 1, column=1).fill = DUE_SOON_FILL
             ws.cell(row=out.row - 1, column=1).font = DUE_SOON_FONT
@@ -486,6 +539,8 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
                     status += f"; {stats.over_limit} more over the source's limit"
                 if stats.undated and not stats.error:
                     status += f"; {stats.undated} with no date (lookback can't screen them)"
+                if stats.off_keywords and not stats.error:
+                    status += f"; {stats.off_keywords} more didn't match its keywords"
                 out.line(name, stats.leads, stats.too_old or "", status)
 
     if leads:
@@ -503,6 +558,24 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
 
 
 TOP_LEADS = 5
+MODEL_NOTE = (
+    "Columns marked (model) were written by the language model from the notice. "
+    "Due dates come from the source's own field where it has one."
+)
+
+
+def due_label(deadline: date | None, today: date) -> str:
+    """'Dec 15, 7 days' / 'Dec 8, today' / 'Jan 7, 2027, 30 days'."""
+    if deadline is None:
+        return ""
+    left = days_left(deadline, today) or 0
+    day = f"{deadline:%b} {deadline.day}"
+    if deadline.year != today.year:
+        day += f", {deadline.year}"
+    when = "today" if left == 0 else "1 day" if left == 1 else f"{left} days"
+    return f"{day}, {when}"
+
+
 LINK_LEGEND = {
     LinkStatus.OK: "The posting page loaded.",
     LinkStatus.UNVERIFIED: "The site blocked the check or timed out. Open it yourself; "
@@ -531,15 +604,20 @@ def _link_label(summary: RunSummary) -> str:
 
 # --- filtered out ----------------------------------------------------------------
 
-STAGE_ORDER = ["keywords", "duplicate", "model", "criteria", "link check"]
+STAGE_ORDER = ["closed", "repost", "keywords", "duplicate", "model", "criteria", "link check"]
 # A light tint per stage so rows group at a glance; text stays at 4.5:1 or better.
 STAGE_STYLE = {
+    "closed": ("F8D7DA", "7A1E26"),
+    "repost": ("EDEDED", "404040"),
     "keywords": ("EDEDED", "404040"),
     "duplicate": ("EDEDED", "404040"),
     "model": ("DCE6F1", "1F3A5F"),
     "criteria": ("FFF2CC", "6B4E00"),
     "link check": ("F8D7DA", "7A1E26"),
 }
+
+
+PRE_MODEL_STAGES = ("closed", "repost", "keywords", "duplicate")
 
 
 def _write_rejected(ws: Worksheet, rejected: list[Rejection]) -> None:
@@ -566,9 +644,15 @@ def _write_rejected(ws: Worksheet, rejected: list[Rejection]) -> None:
     for row, item in enumerate(sorted(rejected, key=order), 2):
         # Posts dropped before the model read them have no organization yet.
         organization = item.organization or (
-            "(not read)" if item.stage in ("keywords", "duplicate") else "(none named)"
+            "(not read)" if item.stage in PRE_MODEL_STAGES else "(none named)"
         )
-        values = [item.stage.capitalize(), item.reason, item.title, organization, item.source]
+        values = [
+            item.stage.capitalize(),
+            scrub_contacts(item.reason),
+            scrub_contacts(item.title),
+            organization,
+            item.source,
+        ]
         for col, value in enumerate(values, 1):
             cell = ws.cell(row=row, column=col, value=value)
             cell.alignment = TOP_WRAP

@@ -1,7 +1,7 @@
 [project]
 name = "lead-hunter"
 version = "0.1.0"
-description = "Configurable lead finder: RSS feeds and public APIs (Grants.gov, HN, Mastodon) -> LLM extraction (Claude or a local model via Ollama) -> filtered, deduped Excel workbook. Contract leads, grants, RFPs, jobs and calls for pitches."
+description = "Configurable lead finder: public bid and grant data (SAM.gov, Grants.gov, NYC and LA open data), RSS feeds and APIs -> LLM extraction (Claude or a local model via Ollama) -> filtered, deduped Excel workbook. Public bids, grants, contract work, jobs and calls for pitches."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

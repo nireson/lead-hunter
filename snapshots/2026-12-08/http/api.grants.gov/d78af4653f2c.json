@@ -1,0 +1,436 @@
+{
+ "errorcode": 0,
+ "msg": "Webservice Succeeds",
+ "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.IkdBZDlKNTNCZmk1QzV6c3lhbzVYZWRvcnRIWGxKM1pkM2xSRUhvNXFmSVk9Ig.zNSH_5OPJb7gGYeLVbv7TaZa6SSRjlRLKalK3CgcYsA",
+ "data": {
+  "id": 364253,
+  "revision": 3,
+  "opportunityNumber": "NEAPS2604",
+  "opportunityTitle": "US-Greece &amp; US-UK Artist Exchange, FY 2027",
+  "owningAgencyCode": "NEA",
+  "listed": "L",
+  "publisherUid": "7970913401247715816",
+  "modifiedComments": "Synopsis modified on 11/12/2026",
+  "flag2006": "N",
+  "opportunityCategory": {
+   "category": "D",
+   "description": "Discretionary"
+  },
+  "synopsis": {
+   "opportunityId": 364253,
+   "version": 3,
+   "agencyCode": "NEA",
+   "agencyName": "National Endowment for the Arts",
+   "agencyAddressDesc": "NEA International Initiatives",
+   "agencyDetails": {
+    "code": "NEA",
+    "seed": "NEA",
+    "agencyName": "National Endowment for the Arts",
+    "agencyCode": "NEA",
+    "topAgencyCode": "NEA"
+   },
+   "topAgencyDetails": {
+    "code": "NEA",
+    "seed": "NEA",
+    "agencyName": "National Endowment for the Arts",
+    "agencyCode": "NEA",
+    "topAgencyCode": "NEA"
+   },
+   "synopsisDesc": "This Program Solicitation seeks an organization (the Cooperator) to develop and administer two concurrent international artist exchanges that celebrate the connections between arts and sports in the lead-up to the 2028 Olympic and Paralympic Games in Los Angeles, California. Both the arts and sports demand skill and dedication, offer powerful forms of physical and emotional expression, and bring people from different cultures together.\n\nThe Olympic Games exchange will bring together artists from the United States and Greece; the Paralympic Games exchange will bring together a separate group of artists from the United States and the United Kingdom (U.K.). This program aligns with Executive Order 14328’s declaration that “this extraordinary occasion offers a powerful opportunity to showcase American strength, pride, and patriotism while welcoming the world to our shores.”\n\nThis award will be made as a cooperative agreement. Under a cooperative agreement, the National Endowment for the Arts (Arts Endowment) is substantially involved in carrying out the supported project in collaboration with the award recipient.\n\nEligible applicants include nonprofit, tax-exempt 501(c)(3) U.S. organizations; units of state or local government; federally recognized tribal communities or tribes; and the six Regional Arts Organizations.",
+   "responseDate": "Dec 14, 2026 12:00:00 AM EST",
+   "fundingDescLinkUrl": "https://www.arts.gov/grants/program-solicitation",
+   "fundingDescLinkDesc": "Program Guidelines and Application Instructions",
+   "postingDate": "Nov 12, 2026 12:00:00 AM EST",
+   "costSharing": false,
+   "estimatedFunding": "1000000",
+   "estimatedFundingFormatted": "1,000,000",
+   "awardCeiling": "1000000",
+   "awardCeilingFormatted": "1,000,000",
+   "awardFloor": "1000000",
+   "awardFloorFormatted": "1,000,000",
+   "createTimeStamp": "Nov 12, 2026 09:10:26 AM EST",
+   "modComments": "Synopsis modified on 11/12/2026",
+   "createdDate": "Nov 12, 2026 09:07:31 AM EST",
+   "lastUpdatedDate": "Nov 12, 2026 09:10:26 AM EST",
+   "applicantTypes": [
+    {
+     "id": "06",
+     "description": "Public and State controlled institutions of higher education"
+    },
+    {
+     "id": "00",
+     "description": "State governments"
+    },
+    {
+     "id": "05",
+     "description": "Independent school districts"
+    },
+    {
+     "id": "20",
+     "description": "Private institutions of higher education"
+    },
+    {
+     "id": "12",
+     "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+    },
+    {
+     "id": "07",
+     "description": "Native American tribal governments (Federally recognized)"
+    },
+    {
+     "id": "02",
+     "description": "City or township governments"
+    },
+    {
+     "id": "01",
+     "description": "County governments"
+    },
+    {
+     "id": "04",
+     "description": "Special district governments"
+    }
+   ],
+   "fundingInstruments": [
+    {
+     "id": "CA",
+     "description": "Cooperative Agreement"
+    }
+   ],
+   "fundingActivityCategories": [
+    {
+     "id": "AR",
+     "description": "Arts"
+    }
+   ],
+   "responseDateStr": "2026-12-14-00-00-00",
+   "postingDateStr": "2026-11-12-00-00-00",
+   "createTimeStampStr": "2026-11-12-09-10-26"
+  },
+  "agencyDetails": {
+   "code": "NEA",
+   "seed": "NEA",
+   "agencyName": "National Endowment for the Arts",
+   "agencyCode": "NEA",
+   "topAgencyCode": "NEA"
+  },
+  "topAgencyDetails": {
+   "code": "NEA",
+   "seed": "NEA",
+   "agencyName": "National Endowment for the Arts",
+   "agencyCode": "NEA",
+   "topAgencyCode": "NEA"
+  },
+  "synopsisAttachmentFolders": [],
+  "synopsisDocumentURLs": [],
+  "synAttChangeComments": [],
+  "cfdas": [
+   {
+    "id": 436123,
+    "opportunityId": 364253,
+    "cfdaNumber": "45.024",
+    "programTitle": "Promotion of the Arts Grants to Organizations and Individuals"
+   }
+  ],
+  "opportunityHistoryDetails": [
+   {
+    "oppHistId": {
+     "opportunityId": 364253,
+     "revision": 1
+    },
+    "opportunityId": 364253,
+    "revision": 1,
+    "opportunityNumber": "NEAPS2604",
+    "opportunityTitle": "US-Greece &amp; US-UK Artist Exchange, FY 2028",
+    "owningAgencyCode": "NEA",
+    "listed": "L",
+    "opportunityCategory": {
+     "category": "D",
+     "description": "Discretionary"
+    },
+    "synopsis": {
+     "id": {
+      "opportunityId": 364253,
+      "revision": 1
+     },
+     "opportunityId": 364253,
+     "revision": 1,
+     "version": 1,
+     "agencyCode": "NEA",
+     "agencyAddressDesc": "NEA International Initiatives",
+     "agencyDetails": {
+      "code": "NEA",
+      "seed": "NEA",
+      "agencyName": "National Endowment for the Arts",
+      "agencyCode": "NEA",
+      "topAgencyCode": "NEA"
+     },
+     "synopsisDesc": "This Program Solicitation seeks an organization (the Cooperator) to develop and administer two concurrent international artist exchanges that celebrate the connections between arts and sports in the lead-up to the 2028 Olympic and Paralympic Games in Los Angeles, California. Both the arts and sports demand skill and dedication, offer powerful forms of physical and emotional expression, and bring people from different cultures together.\n\nThe Olympic Games exchange will bring together artists from the United States and Greece; the Paralympic Games exchange will bring together a separate group of artists from the United States and the United Kingdom (U.K.). This program aligns with Executive Order 14328’s declaration that “this extraordinary occasion offers a powerful opportunity to showcase American strength, pride, and patriotism while welcoming the world to our shores.”\n\nThis award will be made as a cooperative agreement. Under a cooperative agreement, the National Endowment for the Arts (Arts Endowment) is substantially involved in carrying out the supported project in collaboration with the award recipient.\n\nEligible applicants include nonprofit, tax-exempt 501(c)(3) U.S. organizations; units of state or local government; federally recognized tribal communities or tribes; and the six Regional Arts Organizations.",
+     "responseDate": "Dec 14, 2026 12:00:00 AM EST",
+     "fundingDescLinkUrl": "https://www.arts.gov/grants/program-solicitation",
+     "fundingDescLinkDesc": "Program Guidelines and Application Instructions",
+     "postingDate": "Nov 12, 2026 12:00:00 AM EST",
+     "costSharing": false,
+     "estimatedFunding": "1000000",
+     "estimatedFundingFormatted": "1,000,000",
+     "awardCeiling": "1000000",
+     "awardCeilingFormatted": "1,000,000",
+     "awardFloor": "1000000",
+     "awardFloorFormatted": "1,000,000",
+     "createTimeStamp": "Nov 12, 2026 09:07:31 AM EST",
+     "actionType": "U",
+     "actionDate": "Nov 12, 2026 09:10:26 AM EST",
+     "createdDate": "Nov 12, 2026 09:07:31 AM EST",
+     "lastUpdatedDate": "Nov 12, 2026 09:07:31 AM EST",
+     "applicantTypes": [
+      {
+       "id": "07",
+       "description": "Native American tribal governments (Federally recognized)"
+      },
+      {
+       "id": "20",
+       "description": "Private institutions of higher education"
+      },
+      {
+       "id": "02",
+       "description": "City or township governments"
+      },
+      {
+       "id": "06",
+       "description": "Public and State controlled institutions of higher education"
+      },
+      {
+       "id": "12",
+       "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+      },
+      {
+       "id": "05",
+       "description": "Independent school districts"
+      },
+      {
+       "id": "01",
+       "description": "County governments"
+      },
+      {
+       "id": "00",
+       "description": "State governments"
+      },
+      {
+       "id": "04",
+       "description": "Special district governments"
+      }
+     ],
+     "fundingInstruments": [
+      {
+       "id": "CA",
+       "description": "Cooperative Agreement"
+      }
+     ],
+     "fundingActivityCategories": [
+      {
+       "id": "AR",
+       "description": "Arts"
+      }
+     ],
+     "responseDateStr": "2026-12-14-00-00-00",
+     "postingDateStr": "2026-11-12-00-00-00",
+     "createTimeStampStr": "2026-11-12-09-07-31"
+    },
+    "cfdas": [
+     {
+      "id": 436123,
+      "opportunityId": 364253,
+      "revision": 2,
+      "cfdaNumber": "45.024",
+      "programTitle": "Promotion of the Arts Grants to Organizations and Individuals"
+     }
+    ],
+    "synopsisModifiedFields": [],
+    "forecastModifiedFields": []
+   },
+   {
+    "oppHistId": {
+     "opportunityId": 364253,
+     "revision": 2
+    },
+    "opportunityId": 364253,
+    "revision": 2,
+    "opportunityNumber": "NEAPS2604",
+    "opportunityTitle": "US-Greece &amp; US-UK Artist Exchange, FY 2027",
+    "owningAgencyCode": "NEA",
+    "publisherUid": "7970913401247715816",
+    "listed": "L",
+    "opportunityCategory": {
+     "category": "D",
+     "description": "Discretionary"
+    },
+    "modifiedComments": "Synopsis modified on 11/12/2026",
+    "synopsis": {
+     "id": {
+      "opportunityId": 364253,
+      "revision": 2
+     },
+     "opportunityId": 364253,
+     "revision": 2,
+     "version": 2,
+     "agencyCode": "NEA",
+     "agencyAddressDesc": "NEA International Initiatives",
+     "agencyDetails": {
+      "code": "NEA",
+      "seed": "NEA",
+      "agencyName": "National Endowment for the Arts",
+      "agencyCode": "NEA",
+      "topAgencyCode": "NEA"
+     },
+     "synopsisDesc": "This Program Solicitation seeks an organization (the Cooperator) to develop and administer two concurrent international artist exchanges that celebrate the connections between arts and sports in the lead-up to the 2028 Olympic and Paralympic Games in Los Angeles, California. Both the arts and sports demand skill and dedication, offer powerful forms of physical and emotional expression, and bring people from different cultures together.The Olympic Games exchange will bring together artists from the United States and Greece; the Paralympic Games exchange will bring together a separate group of artists from the United States and the United Kingdom (U.K.). This program aligns with Executive Order 14328’s declaration that “this extraordinary occasion offers a powerful opportunity to showcase American strength, pride, and patriotism while welcoming the world to our shores.”This award will be made as a cooperative agreement. Under a cooperative agreement, the National Endowment for the Arts (Arts Endowment) is substantially involved in carrying out the supported project in collaboration with the award recipient.Eligible applicants include nonprofit, tax-exempt 501(c)(3) U.S. organizations; units of state or local government; federally recognized tribal communities or tribes; and the six Regional Arts Organizations.",
+     "responseDate": "Dec 14, 2026 12:00:00 AM EST",
+     "fundingDescLinkUrl": "https://www.arts.gov/grants/program-solicitation",
+     "fundingDescLinkDesc": "Program Guidelines and Application Instructions",
+     "postingDate": "Nov 12, 2026 12:00:00 AM EST",
+     "costSharing": false,
+     "estimatedFunding": "1000000",
+     "estimatedFundingFormatted": "1,000,000",
+     "awardCeiling": "1000000",
+     "awardCeilingFormatted": "1,000,000",
+     "awardFloor": "1000000",
+     "awardFloorFormatted": "1,000,000",
+     "createTimeStamp": "Nov 12, 2026 09:10:26 AM EST",
+     "modComments": "Synopsis modified on 11/12/2026",
+     "actionType": "U",
+     "actionDate": "Nov 12, 2026 09:10:26 AM EST",
+     "createdDate": "Nov 12, 2026 09:07:31 AM EST",
+     "lastUpdatedDate": "Nov 12, 2026 09:10:26 AM EST",
+     "applicantTypes": [
+      {
+       "id": "07",
+       "description": "Native American tribal governments (Federally recognized)"
+      },
+      {
+       "id": "20",
+       "description": "Private institutions of higher education"
+      },
+      {
+       "id": "02",
+       "description": "City or township governments"
+      },
+      {
+       "id": "06",
+       "description": "Public and State controlled institutions of higher education"
+      },
+      {
+       "id": "12",
+       "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+      },
+      {
+       "id": "05",
+       "description": "Independent school districts"
+      },
+      {
+       "id": "01",
+       "description": "County governments"
+      },
+      {
+       "id": "00",
+       "description": "State governments"
+      },
+      {
+       "id": "04",
+       "description": "Special district governments"
+      }
+     ],
+     "fundingInstruments": [
+      {
+       "id": "CA",
+       "description": "Cooperative Agreement"
+      }
+     ],
+     "fundingActivityCategories": [
+      {
+       "id": "AR",
+       "description": "Arts"
+      }
+     ],
+     "responseDateStr": "2026-12-14-00-00-00",
+     "postingDateStr": "2026-11-12-00-00-00",
+     "createTimeStampStr": "2026-11-12-09-10-26"
+    },
+    "cfdas": [
+     {
+      "id": 436123,
+      "opportunityId": 364253,
+      "revision": 2,
+      "cfdaNumber": "45.024",
+      "programTitle": "Promotion of the Arts Grants to Organizations and Individuals"
+     }
+    ],
+    "synopsisModifiedFields": [
+     "revision",
+     "version",
+     "opportunityTitle",
+     "synopsisDesc"
+    ],
+    "forecastModifiedFields": []
+   }
+  ],
+  "opportunityPkgs": [
+   {
+    "id": 294562,
+    "topportunityId": 364253,
+    "familyId": 17,
+    "dialect": "XFDL2.2",
+    "opportunityNumber": "NEAPS2604",
+    "opportunityTitle": "US-Greece & US-UK Artist Exchange, FY 2027",
+    "cfdaNumber": "45.024",
+    "openingDate": "2026-11-12",
+    "closingDate": "2026-12-14",
+    "owningAgencyCode": "NEA",
+    "agencyDetails": {
+     "code": "NEA",
+     "seed": "NEA",
+     "agencyName": "National Endowment for the Arts",
+     "agencyCode": "NEA",
+     "topAgencyCode": "NEA"
+    },
+    "topAgencyDetails": {
+     "code": "NEA",
+     "seed": "NEA",
+     "agencyName": "National Endowment for the Arts",
+     "agencyCode": "NEA",
+     "topAgencyCode": "NEA"
+    },
+    "programTitle": "Promotion of the Arts Grants to Organizations and Individuals",
+    "competitionId": "NEAPS2604",
+    "competitionTitle": "US-Greece & US-UK Artist Exchange, FY 2027",
+    "electronicRequired": "Y",
+    "expectedApplicationCount": 10,
+    "openToApplicantType": 1,
+    "listed": "L",
+    "isMultiProject": "N",
+    "extension": "pdf",
+    "mimetype": "application/pdf",
+    "lastUpdate": "Nov 12, 2026 09:10:26 AM EST",
+    "workspaceCompatibleFlag": "Y",
+    "packageId": "PKG00294562",
+    "openingDateStr": "2026-11-12-00-00-00",
+    "closingDateStr": "2026-12-14-00-00-00"
+   }
+  ],
+  "closedOpportunityPkgs": [],
+  "originalDueDate": "Dec 14, 2026 12:00:00 AM EST",
+  "synopsisModifiedFields": [
+   "revision",
+   "version",
+   "synopsisDesc"
+  ],
+  "forecastModifiedFields": [],
+  "errorMessages": [],
+  "synPostDateInPast": true,
+  "docType": "synopsis",
+  "forecastHistCount": 0,
+  "synopsisHistCount": 2,
+  "assistCompatible": false,
+  "assistURL": "",
+  "relatedOpps": [],
+  "draftMode": "N",
+  "ost": "POSTED"
+ }
+}

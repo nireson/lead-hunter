@@ -88,8 +88,12 @@ def _display(cell: Cell) -> str:
         return ""
     fmt = cell.number_format or "General"
     if isinstance(value, datetime | date):
+        if fmt.startswith("mmm"):  # the Due column: "Dec 15, 2026"
+            return f"{value:%b} {value.day}, {value.year}"
         return value.strftime("%Y-%m-%d")
     if isinstance(value, int | float) and not isinstance(value, bool):
+        if '" days"' in fmt:  # the Days left column
+            return "today" if value == 0 else "1 day" if value == 1 else f"{value:,.0f} days"
         if fmt.startswith("+"):
             return f"{value:+,.0f}"
         if "%" in fmt:

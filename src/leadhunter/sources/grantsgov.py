@@ -14,8 +14,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 from leadhunter.config import GRANT_CATEGORIES, GRANT_ELIGIBILITY, GrantsGovSource
+from leadhunter.duedates import is_sentinel, set_due
 from leadhunter.http import PoliteClient
 from leadhunter.models import RawLead
+from leadhunter.scrub import scrub_contacts
 from leadhunter.text import html_to_text
 
 SEARCH_URL = "https://api.grants.gov/v1/api/search2"
@@ -84,14 +86,21 @@ def parse_hits(
         title = html.unescape(str(hit.get("title", ""))).strip()
         detail = (details or {}).get(opp_id) or {}
         synopsis = detail.get("synopsis") or {}
-        status = "forecast (not yet open)" if hit.get("oppStatus") == "forecasted" else "open"
+        forecast = hit.get("oppStatus") == "forecasted"
+        status = "forecast (not yet open)" if forecast else "open"
+        closes = parse_us_date(hit.get("closeDate"))
+        if closes is not None and is_sentinel(closes.date()):
+            # Grants.gov fills 01/01/2099 for programs with no fixed close date.
+            due_line = "open-ended (no fixed close date; rolling or annual program)"
+        else:
+            due_line = hit.get("closeDate") or "not stated"
         lines = [
             title,
             f"Agency: {html.unescape(str(hit.get('agency') or hit.get('agencyCode') or ''))}",
             f"Opportunity number: {hit.get('number', '')}",
             f"Status: {status}",
             f"Posted: {hit.get('openDate') or 'unknown'}",
-            f"Applications due: {hit.get('closeDate') or 'not stated'}",
+            f"Applications due: {due_line}",
         ]
         floor, ceiling = synopsis.get("awardFloor"), synopsis.get("awardCeiling")
         low, high = _amount(floor), _amount(ceiling)
@@ -105,23 +114,26 @@ def parse_hits(
         if synopsis.get("estimatedFundingFormatted"):
             lines.append(f"Total program funding: ${synopsis['estimatedFundingFormatted']}")
         if synopsis.get("applicantEligibilityDesc"):
-            lines.append(f"Eligibility: {html_to_text(str(synopsis['applicantEligibilityDesc']))}")
+            eligibility = html_to_text(str(synopsis["applicantEligibilityDesc"]))
+            lines.append(f"Eligibility: {scrub_contacts(eligibility)}")
         if synopsis.get("synopsisDesc"):
             lines.append("")
-            lines.append(html_to_text(str(synopsis["synopsisDesc"])))
+            lines.append(scrub_contacts(html_to_text(str(synopsis["synopsisDesc"]))))
         extra = [str(synopsis["fundingDescLinkUrl"])] if synopsis.get("fundingDescLinkUrl") else []
-        leads.append(
-            RawLead(
-                source=source_name,
-                source_type="grantsgov",
-                url=POSTING_URL.format(id=opp_id),
-                title=title or None,
-                text="\n".join(lines),
-                author=str(hit.get("agencyCode") or "") or None,
-                published_at=opened,
-                extra_urls=extra,
-            )
+        lead = RawLead(
+            source=source_name,
+            source_type="grantsgov",
+            url=POSTING_URL.format(id=opp_id),
+            title=title or None,
+            text="\n".join(lines),
+            author=str(hit.get("agencyCode") or "") or None,
+            published_at=opened,
+            extra_urls=extra,
+            forecast=forecast,
+            solicitation_id=str(hit.get("number") or "") or None,
         )
+        set_due(lead, closes.date() if closes else None)
+        leads.append(lead)
     return leads
 
 

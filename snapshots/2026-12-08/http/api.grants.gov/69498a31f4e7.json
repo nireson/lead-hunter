@@ -1,0 +1,250 @@
+{
+ "errorcode": 0,
+ "msg": "Webservice Succeeds",
+ "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.IkdBZDlKNTNCZmk1QzV6c3lhbzVYZWJBd1ZaL2t4Um1PT3hyOWorczZEaFk9Ig.fbaO-4Wi8oVx5SzzC7gHpcqoVSfjHf5hcgf40-bzyq8",
+ "data": {
+  "id": 364245,
+  "revision": 2,
+  "opportunityNumber": "NEAPANS26",
+  "opportunityTitle": "National Services for State Arts Agencies and Regional Arts Organizations",
+  "owningAgencyCode": "NEA",
+  "listed": "L",
+  "publisherUid": "7970913401247715816",
+  "flag2006": "N",
+  "opportunityCategory": {
+   "category": "D",
+   "description": "Discretionary"
+  },
+  "synopsis": {
+   "opportunityId": 364245,
+   "version": 2,
+   "agencyCode": "NEA",
+   "agencyName": "National Endowment for the Arts",
+   "agencyAddressDesc": "NEA State and Regional Partnerships",
+   "agencyDetails": {
+    "code": "NEA",
+    "seed": "NEA",
+    "agencyName": "National Endowment for the Arts",
+    "agencyCode": "NEA",
+    "topAgencyCode": "NEA"
+   },
+   "topAgencyDetails": {
+    "code": "NEA",
+    "seed": "NEA",
+    "agencyName": "National Endowment for the Arts",
+    "agencyCode": "NEA",
+    "topAgencyCode": "NEA"
+   },
+   "synopsisDesc": "Funding is available to support national services and activities that benefit State Arts Agencies (SAAs) and Regional Arts Organizations (RAOs). Projects may include leadership development, training, strategic planning, program coordination, information sharing, and other activities that strengthen accountability, transparency, and organizational effectiveness.\n\nEligibility for this grant is limited only to non-profit organizations that have a five-year history of arts programming as a membership organization with a national mission and demonstrated capacity to provide services, research, and technical assistance to all SAAs and RAOs.",
+   "responseDate": "Jan 14, 2027 12:00:00 AM EST",
+   "fundingDescLinkUrl": "https://www.arts.gov/grants/national-services-state-arts-agencies-and-regional-arts-organizations",
+   "fundingDescLinkDesc": "Program Guidelines and Application Instructions",
+   "postingDate": "Nov 10, 2026 12:00:00 AM EST",
+   "costSharing": true,
+   "numberOfAwards": "1",
+   "estimatedFunding": "850000",
+   "estimatedFundingFormatted": "850,000",
+   "awardCeiling": "850000",
+   "awardCeilingFormatted": "850,000",
+   "awardFloor": "850000",
+   "awardFloorFormatted": "850,000",
+   "createTimeStamp": "Nov 10, 2026 09:55:57 AM EST",
+   "modComments": "link added",
+   "createdDate": "Nov 10, 2026 09:52:34 AM EST",
+   "lastUpdatedDate": "Nov 10, 2026 09:55:57 AM EST",
+   "applicantTypes": [
+    {
+     "id": "12",
+     "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+    }
+   ],
+   "fundingInstruments": [
+    {
+     "id": "G",
+     "description": "Grant"
+    }
+   ],
+   "fundingActivityCategories": [
+    {
+     "id": "AR",
+     "description": "Arts"
+    }
+   ],
+   "responseDateStr": "2027-01-14-00-00-00",
+   "postingDateStr": "2026-11-10-00-00-00",
+   "createTimeStampStr": "2026-11-10-09-55-57"
+  },
+  "agencyDetails": {
+   "code": "NEA",
+   "seed": "NEA",
+   "agencyName": "National Endowment for the Arts",
+   "agencyCode": "NEA",
+   "topAgencyCode": "NEA"
+  },
+  "topAgencyDetails": {
+   "code": "NEA",
+   "seed": "NEA",
+   "agencyName": "National Endowment for the Arts",
+   "agencyCode": "NEA",
+   "topAgencyCode": "NEA"
+  },
+  "synopsisAttachmentFolders": [],
+  "synopsisDocumentURLs": [],
+  "synAttChangeComments": [],
+  "cfdas": [
+   {
+    "id": 436113,
+    "opportunityId": 364245,
+    "cfdaNumber": "45.024",
+    "programTitle": "Promotion of the Arts Grants to Organizations and Individuals"
+   }
+  ],
+  "opportunityHistoryDetails": [
+   {
+    "oppHistId": {
+     "opportunityId": 364245,
+     "revision": 1
+    },
+    "opportunityId": 364245,
+    "revision": 1,
+    "opportunityNumber": "NEAPANS26",
+    "opportunityTitle": "National Services for State Arts Agencies and Regional Arts Organizations",
+    "owningAgencyCode": "NEA",
+    "publisherUid": "7970913401247715816",
+    "listed": "L",
+    "opportunityCategory": {
+     "category": "D",
+     "description": "Discretionary"
+    },
+    "synopsis": {
+     "id": {
+      "opportunityId": 364245,
+      "revision": 1
+     },
+     "opportunityId": 364245,
+     "revision": 1,
+     "version": 1,
+     "agencyCode": "NEA",
+     "agencyAddressDesc": "NEA State and Regional Partnerships",
+     "agencyDetails": {
+      "code": "NEA",
+      "seed": "NEA",
+      "agencyName": "National Endowment for the Arts",
+      "agencyCode": "NEA",
+      "topAgencyCode": "NEA"
+     },
+     "synopsisDesc": "Funding is available to support national services and activities that benefit State Arts Agencies (SAAs) and Regional Arts Organizations (RAOs). Projects may include leadership development, training, strategic planning, program coordination, information sharing, and other activities that strengthen accountability, transparency, and organizational effectiveness.\n\nEligibility for this grant is limited only to non-profit organizations that have a five-year history of arts programming as a membership organization with a national mission and demonstrated capacity to provide services, research, and technical assistance to all SAAs and RAOs.",
+     "responseDate": "Jan 14, 2027 12:00:00 AM EST",
+     "postingDate": "Nov 10, 2026 12:00:00 AM EST",
+     "costSharing": true,
+     "numberOfAwards": "1",
+     "estimatedFunding": "850000",
+     "estimatedFundingFormatted": "850,000",
+     "awardCeiling": "850000",
+     "awardCeilingFormatted": "850,000",
+     "awardFloor": "850000",
+     "awardFloorFormatted": "850,000",
+     "createTimeStamp": "Nov 10, 2026 09:52:34 AM EST",
+     "actionType": "U",
+     "actionDate": "Nov 10, 2026 09:55:57 AM EST",
+     "createdDate": "Nov 10, 2026 09:52:34 AM EST",
+     "lastUpdatedDate": "Nov 10, 2026 09:52:34 AM EST",
+     "applicantTypes": [
+      {
+       "id": "12",
+       "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+      }
+     ],
+     "fundingInstruments": [
+      {
+       "id": "G",
+       "description": "Grant"
+      }
+     ],
+     "fundingActivityCategories": [
+      {
+       "id": "AR",
+       "description": "Arts"
+      }
+     ],
+     "responseDateStr": "2027-01-14-00-00-00",
+     "postingDateStr": "2026-11-10-00-00-00",
+     "createTimeStampStr": "2026-11-10-09-52-34"
+    },
+    "cfdas": [
+     {
+      "id": 436113,
+      "opportunityId": 364245,
+      "revision": 1,
+      "cfdaNumber": "45.024",
+      "programTitle": "Promotion of the Arts Grants to Organizations and Individuals"
+     }
+    ],
+    "synopsisModifiedFields": [],
+    "forecastModifiedFields": []
+   }
+  ],
+  "opportunityPkgs": [
+   {
+    "id": 294555,
+    "topportunityId": 364245,
+    "familyId": 17,
+    "dialect": "XFDL2.2",
+    "opportunityNumber": "NEAPANS26",
+    "opportunityTitle": "National Services for State Arts Agencies and Regional Arts Organizations",
+    "cfdaNumber": "45.024",
+    "openingDate": "2026-11-10",
+    "closingDate": "2027-01-14",
+    "owningAgencyCode": "NEA",
+    "agencyDetails": {
+     "code": "NEA",
+     "seed": "NEA",
+     "agencyName": "National Endowment for the Arts",
+     "agencyCode": "NEA",
+     "topAgencyCode": "NEA"
+    },
+    "topAgencyDetails": {
+     "code": "NEA",
+     "seed": "NEA",
+     "agencyName": "National Endowment for the Arts",
+     "agencyCode": "NEA",
+     "topAgencyCode": "NEA"
+    },
+    "programTitle": "Promotion of the Arts Grants to Organizations and Individuals",
+    "competitionId": "NEAPANS26",
+    "competitionTitle": "National Services for State Arts Agencies and Regional Arts Organizations",
+    "electronicRequired": "Y",
+    "expectedApplicationCount": 1,
+    "openToApplicantType": 1,
+    "listed": "L",
+    "isMultiProject": "N",
+    "extension": "pdf",
+    "mimetype": "application/pdf",
+    "lastUpdate": "Nov 10, 2026 09:55:57 AM EST",
+    "workspaceCompatibleFlag": "Y",
+    "packageId": "PKG00294555",
+    "openingDateStr": "2026-11-10-00-00-00",
+    "closingDateStr": "2027-01-14-00-00-00"
+   }
+  ],
+  "closedOpportunityPkgs": [],
+  "originalDueDate": "Jan 14, 2027 12:00:00 AM EST",
+  "synopsisModifiedFields": [
+   "revision",
+   "version",
+   "fundingDescLinkUrl",
+   "fundingDescLinkDesc"
+  ],
+  "forecastModifiedFields": [],
+  "errorMessages": [],
+  "synPostDateInPast": true,
+  "docType": "synopsis",
+  "forecastHistCount": 0,
+  "synopsisHistCount": 0,
+  "assistCompatible": false,
+  "assistURL": "",
+  "relatedOpps": [],
+  "draftMode": "N",
+  "ost": "POSTED"
+ }
+}

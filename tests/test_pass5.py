@@ -316,13 +316,13 @@ def test_agency_demo_shows_page_reading_and_due_soon(tmp_path: Path) -> None:
     gis = rows["ITB 2026-121: GIS map viewer for stormwater assets"]
     assert (
         "Details read from the posting page."
-        in leads.cell(gis, header.index("Why it matched") + 1).value
+        in leads.cell(gis, header.index("Why it fits (model)") + 1).value
     )
     rfq = rows["RFQ 2026-118: Website redesign and CMS migration"]
-    due = leads.cell(rfq, header.index("Deadline") + 1)
+    due = leads.cell(rfq, header.index("Due") + 1)
     assert due.fill.fgColor.rgb.endswith("FFE0B2")
     overview = [c.value for c in wb["Overview"]["A"]]
-    assert "Colour key" in overview and "Deadline soon" in overview
+    assert "Colour key" in overview and "Due soon" in overview
 
 
 def test_town_bids_example_is_valid() -> None:

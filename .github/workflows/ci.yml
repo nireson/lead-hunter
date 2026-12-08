@@ -29,3 +29,7 @@ jobs:
         run: uv run pytest -q
       - name: Demo (offline)
         run: uv run lead-hunter demo --output output/demo-leads.xlsx
+      - name: Replay the real 2026-12-08 snapshot (offline, recorded model answers)
+        run: |
+          uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08
+          uv run lead-hunter run -c examples/video-studio.yaml --from-snapshot snapshots/2026-12-08

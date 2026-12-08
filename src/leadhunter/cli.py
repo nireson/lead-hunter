@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import sys
 import time
@@ -14,7 +15,7 @@ from typing import Any
 
 import click
 
-from leadhunter.config import AppConfig, ConfigError, load_config
+from leadhunter.config import SOURCE_TYPES, AppConfig, ConfigError, load_config
 from leadhunter.extract import ExtractionAborted, Extractor, ReplayExtractor, make_extractor
 from leadhunter.fixtures import FixtureTransport
 from leadhunter.http import PoliteClient
@@ -32,6 +33,7 @@ Examples:
   lead-hunter check-config examples/journalism.yaml
   lead-hunter run -c examples/journalism.yaml --collect-only
   lead-hunter run -c examples/journalism.yaml --ollama qwen3.5:9b
+  lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08
 """
 
 
@@ -137,6 +139,21 @@ def _apply_ollama(config: AppConfig, model: str | None) -> None:
 @click.option(
     "--strict", is_flag=True, help="Exit non-zero if any source fails, not only all of them."
 )
+@click.option(
+    "--from-snapshot",
+    "snapshot_dir",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    default=None,
+    help="Read sources from a saved snapshot (e.g. snapshots/2026-12-08) instead of the "
+    "network, as of the day it was taken. Replays the model answers recorded for this "
+    "config unless --ollama is given. No network, no key.",
+)
+@click.option(
+    "--record",
+    is_flag=True,
+    help="With --from-snapshot and --ollama: save the model's answers into the snapshot "
+    "so the run can be replayed offline.",
+)
 @ollama_option
 @verbose_option
 def run(
@@ -146,6 +163,8 @@ def run(
     no_state: bool,
     collect_only: bool,
     strict: bool,
+    snapshot_dir: Path | None,
+    record: bool,
     ollama_model: str | None,
 ) -> None:
     """Collect, extract, filter and export leads.
@@ -156,6 +175,11 @@ def run(
     config = _load(config_path)
     _apply_ollama(config, ollama_model)
     _require_sources(config)
+    if snapshot_dir is not None:
+        _run_snapshot(config, config_path, snapshot_dir, output, ollama_model, record, collect_only)
+        return
+    if record:
+        raise click.ClickException("--record only works with --from-snapshot.")
     if collect_only and output is not None:
         click.echo(
             click.style(
@@ -198,6 +222,101 @@ def run(
     s = result.summary
     sources = len(config.enabled_sources)
     if s.failed_batches or (s.failed_sources and (strict or s.failed_sources == sources)):
+        raise SystemExit(1)
+
+
+def _run_snapshot(
+    config: AppConfig,
+    config_path: Path,
+    snapshot_dir: Path,
+    output: Path | None,
+    ollama_model: str | None,
+    record: bool,
+    collect_only: bool,
+) -> None:
+    """Run a config against a saved snapshot: same code path, files instead of the network."""
+    manifest_path = snapshot_dir / "snapshot.json"
+    routes = snapshot_dir / "routes.json"
+    if not manifest_path.exists() or not routes.exists():
+        raise click.ClickException(
+            f"{snapshot_dir} is not a snapshot (needs snapshot.json and routes.json). "
+            "Make one with scripts/fetch_snapshot.py."
+        )
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    now = datetime.fromisoformat(manifest["retrieved_at"]).astimezone(UTC)
+    answers_path = snapshot_dir / "answers" / f"{config_path.stem}.json"
+    config.http.min_delay_seconds = 0  # nothing is fetched from a real host
+    extractor: Extractor | None = None
+    model_label: str | None = None
+    if record and not ollama_model:
+        raise click.ClickException(
+            "--record needs --ollama MODEL: it saves a live model's answers."
+        )
+    if collect_only:
+        pass
+    elif ollama_model:
+        extractor = _make_extractor(config, today=now.date())
+        if record:
+            extractor.recorder = {}  # type: ignore[attr-defined]
+    elif answers_path.exists():
+        saved = json.loads(answers_path.read_text(encoding="utf-8"))
+        extractor = ReplayExtractor(saved["answers"])
+        model_label = (
+            f"{saved.get('model', 'model')} answers recorded {saved.get('recorded', '?')}, "
+            "replayed (no model called)"
+        )
+    else:
+        raise click.ClickException(
+            f"No recorded answers at {answers_path}. Run once with --ollama MODEL --record, "
+            "or with --ollama MODEL to call the model without saving."
+        )
+    if output is None and not collect_only:
+        output = Path("output") / f"{config_path.stem}-snapshot-{now.date().isoformat()}.xlsx"
+    snapshot_name = manifest.get("name") or snapshot_dir.name
+    click.echo(
+        click.style(
+            f"Snapshot {snapshot_name}: sources as retrieved {manifest['retrieved_at']}; "
+            "no network.",
+            dim=True,
+        )
+    )
+    _header(config, collect_only=collect_only, replayed=model_label)
+    transport = FixtureTransport.from_file(routes)
+
+    async def go() -> RunResult:
+        async with PoliteClient(config.http, transport=transport) as client:
+            return await run_pipeline(
+                config,
+                client,
+                extractor,
+                RunOptions(
+                    output_path=output,
+                    now=now,
+                    overwrite=True,
+                    validate_links=False,  # offline: posting pages aren't in the snapshot
+                    collect_only=collect_only,
+                    model_label=model_label,
+                    progress=_progress_printer(),
+                ),
+            )
+
+    started = time.monotonic()
+    result = _run_async(go)
+    _report(result, collect_only=collect_only, seconds=time.monotonic() - started)
+    recorder = getattr(extractor, "recorder", None)
+    if record and recorder is not None:
+        answers_path.parent.mkdir(parents=True, exist_ok=True)
+        saved = {
+            "model": config.llm.model,
+            "recorded": datetime.now(UTC).date().isoformat(),
+            "config": config_path.name,
+            "note": "Answers a local model gave for each item in this snapshot, saved so the "
+            "run can be replayed offline. Model-written text, not edited.",
+            "answers": dict(sorted(recorder.items())),
+        }
+        answers_path.write_text(json.dumps(saved, indent=1, ensure_ascii=False) + "\n")
+        click.echo(click.style(f"Saved {len(recorder)} answers to {answers_path}", fg="green"))
+    if result.summary.failed_batches:
         raise SystemExit(1)
 
 
@@ -291,7 +410,7 @@ def _require_sources(config: AppConfig) -> None:
     if not config.enabled_sources:
         raise click.ClickException(
             "No enabled sources. Add at least one entry under `sources:` "
-            "(types: rss, substack, mastodon, hackernews, grantsgov)."
+            f"(types: {', '.join(SOURCE_TYPES)})."
         )
 
 
@@ -316,7 +435,13 @@ def _load(path: Path) -> AppConfig:
         raise click.ClickException(str(exc)) from exc
 
 
-def _header(config: AppConfig, *, collect_only: bool = False, demo: bool = False) -> None:
+def _header(
+    config: AppConfig,
+    *,
+    collect_only: bool = False,
+    demo: bool = False,
+    replayed: str | None = None,
+) -> None:
     c = config.criteria
     parts = [config.profile.name]
     if c.min_hourly_rate is not None:
@@ -326,6 +451,8 @@ def _header(config: AppConfig, *, collect_only: bool = False, demo: bool = False
     parts.append(f"last {c.lookback_days} days")
     if collect_only:
         parts.append("collect only, no LLM")
+    elif replayed:
+        parts.append(replayed)
     elif demo:
         parts.append("sample model answers, replayed")
     else:
@@ -362,6 +489,8 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
                 notes.append(f"{stats.over_limit} more over the source's limit")
             if stats.undated:
                 notes.append(f"{stats.undated} with no date in the feed")
+            if stats.off_keywords:
+                notes.append(f"{stats.off_keywords} more didn't match its keywords")
             if notes:
                 note = click.style(f"  ({'; '.join(notes)})", **dim)
         click.echo(f"  {stats.leads:>4}  {name}{note}")
@@ -390,6 +519,14 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
         if previous is not None and count != previous:
             delta = click.style(f"  ({count - previous:+d})", **dim)
         click.echo(f"  {count:>4}  {label}{delta}")
+        if label.startswith("after keyword") and (s.closed_before_model or s.reposts_collapsed):
+            click.echo(
+                click.style(
+                    f"        ({s.closed_before_model} closed per source, "
+                    f"{s.reposts_collapsed} re-posts folded into the newest notice)",
+                    **dim,
+                )
+            )
         previous = count
     if not collect_only and s.after_validation and s.links_checked:
         click.echo(click.style(f"        links: {s.link_ok} OK, {s.link_flagged} flagged", **dim))

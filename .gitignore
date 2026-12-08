@@ -19,6 +19,8 @@ output/
 *.sqlite3
 *.db
 *.xlsx
+# Sample workbooks replayed from the committed snapshot (real public data, see SOURCES.md)
+!samples/*.xlsx
 
 # OS / editors
 .DS_Store

@@ -1,0 +1,144 @@
+{
+ "errorcode": 0,
+ "msg": "Webservice Succeeds",
+ "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.IklMTldzS21lQTdSK2lDMVdnczJaWStRRkVEQTlZcWU1SUgyVk8wby8yaGc9Ig.M3ghSItngJfcVCPBGAGa7LYPsduQSRO0tgELVTnyD6o",
+ "data": {
+  "id": 364309,
+  "revision": 1,
+  "opportunityNumber": "20270505-TD-TR",
+  "opportunityTitle": "Media Projects",
+  "owningAgencyCode": "NEH",
+  "listed": "L",
+  "publisherUid": "7918709660152740551177329984216347547",
+  "flag2006": "N",
+  "opportunityCategory": {
+   "category": "D",
+   "description": "Discretionary"
+  },
+  "agencyDetails": {
+   "code": "NEH",
+   "seed": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyCode": "NEH",
+   "topAgencyCode": "NEH"
+  },
+  "topAgencyDetails": {
+   "code": "NEH",
+   "seed": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyCode": "NEH",
+   "topAgencyCode": "NEH"
+  },
+  "forecast": {
+   "opportunityId": 364309,
+   "version": 2,
+   "postingDate": "Nov 25, 2026 12:00:00 AM EST",
+   "forecastDesc": "The purpose of this program is to support the development, production, and distribution of radio programs, podcasts, and documentary films that engage general audiences with humanities ideas in creative and appealing ways. NEH makes Media Projects awards at two levels: Development and Production.",
+   "costSharing": false,
+   "numberOfAwards": "15",
+   "estimatedFunding": "6000000",
+   "awardCeiling": "700000",
+   "awardFloor": "1",
+   "fundingDescLinkUrl": "https://www.neh.gov/program/media-projects",
+   "fundingDescLinkDesc": "https://www.neh.gov/program/media-projects",
+   "agencyCode": "NEH",
+   "estSynopsisPostingDate": "Feb 17, 2027 12:00:00 AM EST",
+   "estApplicationResponseDate": "May 05, 2027 12:00:00 AM EDT",
+   "estAwardDate": "Feb 01, 2028 12:00:00 AM EST",
+   "estProjectStartDate": "Mar 01, 2028 12:00:00 AM EST",
+   "fiscalYear": 2028,
+   "modComments": "updated publication date",
+   "createTimeStamp": "Nov 25, 2026 09:02:13 AM EST",
+   "createdDate": "Nov 25, 2026 08:45:38 AM EST",
+   "lastUpdatedDate": "Nov 25, 2026 09:02:13 AM EST",
+   "agencyDetails": {
+    "code": "NEH",
+    "seed": "NEH",
+    "agencyName": "National Endowment for the Humanities",
+    "agencyCode": "NEH",
+    "topAgencyCode": "NEH"
+   },
+   "estimatedFundingFormatted": "6,000,000",
+   "awardCeilingFormatted": "700,000",
+   "awardFloorFormatted": "1",
+   "applicantTypes": [
+    {
+     "id": "12",
+     "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+    },
+    {
+     "id": "02",
+     "description": "City or township governments"
+    },
+    {
+     "id": "01",
+     "description": "County governments"
+    },
+    {
+     "id": "00",
+     "description": "State governments"
+    },
+    {
+     "id": "06",
+     "description": "Public and State controlled institutions of higher education"
+    },
+    {
+     "id": "07",
+     "description": "Native American tribal governments (Federally recognized)"
+    },
+    {
+     "id": "04",
+     "description": "Special district governments"
+    },
+    {
+     "id": "20",
+     "description": "Private institutions of higher education"
+    }
+   ],
+   "fundingInstruments": [
+    {
+     "id": "G",
+     "description": "Grant"
+    }
+   ],
+   "fundingActivityCategories": [
+    {
+     "id": "HU",
+     "description": "Humanities"
+    }
+   ],
+   "postingDateStr": "2026-11-25-00-00-00",
+   "estSynopsisPostingDateStr": "2027-02-17-00-00-00",
+   "estApplicationResponseDateStr": "2027-05-05-00-00-00",
+   "estAwardDateStr": "2028-02-01-00-00-00",
+   "estProjectStartDateStr": "2028-03-01-00-00-00",
+   "createTimeStampStr": "2026-11-25-09-02-13"
+  },
+  "synopsisAttachmentFolders": [],
+  "synopsisDocumentURLs": [],
+  "synAttChangeComments": [],
+  "cfdas": [
+   {
+    "id": 436230,
+    "opportunityId": 364309,
+    "cfdaNumber": "45.036",
+    "programTitle": "National Endowment for the Humanities: Media Projects"
+   }
+  ],
+  "opportunityHistoryDetails": [],
+  "opportunityPkgs": [],
+  "closedOpportunityPkgs": [],
+  "synopsisModifiedFields": [],
+  "forecastModifiedFields": [],
+  "errorMessages": [],
+  "synPostDateInPast": true,
+  "docType": "forecast",
+  "forecastHistCount": 0,
+  "synopsisHistCount": 0,
+  "assistCompatible": false,
+  "assistURL": "",
+  "relatedOpps": [],
+  "draftMode": "N",
+  "ost": "FORECASTED"
+ }
+}

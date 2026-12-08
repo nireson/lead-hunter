@@ -1,0 +1,556 @@
+{
+ "errorcode": 0,
+ "msg": "Webservice Succeeds",
+ "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.IklMTldzS21lQTdSK2lDMVdnczJaWTVCRWE4cUZ2bEVFSjI3amhyNERZcWc9Ig.rFmMCYi-AV5grZ0S7_cdw0O-Uq0cTRsTcgZ23jakz5A",
+ "data": {
+  "searchParams": {
+   "resultType": "json",
+   "searchOnly": false,
+   "oppNum": "",
+   "cfda": "",
+   "sortBy": "openDate|desc",
+   "oppStatuses": "forecasted|posted",
+   "startRecordNum": 0,
+   "eligibilities": "",
+   "fundingInstruments": "",
+   "fundingCategories": "AR|HU",
+   "agencies": "",
+   "rows": 25,
+   "keyword": "",
+   "keywordEncoded": false
+  },
+  "hitCount": 22,
+  "startRecord": 0,
+  "oppHits": [
+   {
+    "id": "364309",
+    "number": "20270505-TD-TR",
+    "title": "Media Projects",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "11/25/2026",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "45.036"
+    ]
+   },
+   {
+    "id": "364310",
+    "number": "20270505-ECD",
+    "title": "Curriculum Development: Western Civilization",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "11/25/2026",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "45.038"
+    ]
+   },
+   {
+    "id": "364303",
+    "number": "NEAPS2605",
+    "title": "NEA Jazz Masters Tribute Concert and Related Events, FY 2027",
+    "agencyCode": "NEA",
+    "agency": "National Endowment for the Arts",
+    "openDate": "11/24/2026",
+    "closeDate": "01/14/2027",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.024"
+    ]
+   },
+   {
+    "id": "364253",
+    "number": "NEAPS2604",
+    "title": "US-Greece &amp; US-UK Artist Exchange, FY 2027",
+    "agencyCode": "NEA",
+    "agency": "National Endowment for the Arts",
+    "openDate": "11/12/2026",
+    "closeDate": "12/14/2026",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.024"
+    ]
+   },
+   {
+    "id": "364245",
+    "number": "NEAPANS26",
+    "title": "National Services for State Arts Agencies and Regional Arts Organizations",
+    "agencyCode": "NEA",
+    "agency": "National Endowment for the Arts",
+    "openDate": "11/10/2026",
+    "closeDate": "01/14/2027",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.024"
+    ]
+   },
+   {
+    "id": "364195",
+    "number": "20270113-CHE",
+    "title": "Endowments for Advancing the Humanities",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "11/02/2026",
+    "closeDate": "01/13/2027",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.043"
+    ]
+   },
+   {
+    "id": "364098",
+    "number": "20261209-GE-GI-BP-BR-GGX",
+    "title": "Public Humanities Projects",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "10/16/2026",
+    "closeDate": "12/16/2026",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.041"
+    ]
+   },
+   {
+    "id": "364030",
+    "number": "20270113-PJ",
+    "title": "National Digital Newspaper Program",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "10/06/2026",
+    "closeDate": "01/13/2027",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.042"
+    ]
+   },
+   {
+    "id": "363880",
+    "number": "20261209-EDK-EDU",
+    "title": "Landmarks of History and Culture and Summer Institutes",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "09/17/2026",
+    "closeDate": "12/09/2026",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.039"
+    ]
+   },
+   {
+    "id": "363225",
+    "number": "DFOP0017180",
+    "title": "Annual Program Statement for U.S. Presentation at International Architecture Biennales",
+    "agencyCode": "DOS-ECA",
+    "agency": "Bureau Of Educational and Cultural Affairs",
+    "openDate": "07/17/2026",
+    "closeDate": "01/01/2099",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "19.415"
+    ]
+   },
+   {
+    "id": "362983",
+    "number": "2027FCAH02",
+    "title": "NEA Arts and Artifacts International Indemnity Program 2, FY2027 (3/27)",
+    "agencyCode": "NEA",
+    "agency": "National Endowment for the Arts",
+    "openDate": "06/26/2026",
+    "closeDate": "03/08/2027",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.201"
+    ]
+   },
+   {
+    "id": "362984",
+    "number": "2027FCAHDOM02",
+    "title": "NEA Arts and Artifacts Domestic Indemnity Program 2, FY2027 (6/27)",
+    "agencyCode": "NEA",
+    "agency": "National Endowment for the Arts",
+    "openDate": "06/26/2026",
+    "closeDate": "06/07/2027",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.201"
+    ]
+   },
+   {
+    "id": "361554",
+    "number": "DFOP0017204",
+    "title": "Annual Program Statement for U.S. Presentation at International Art Biennales",
+    "agencyCode": "DOS-ECA",
+    "agency": "Bureau Of Educational and Cultural Affairs",
+    "openDate": "03/19/2026",
+    "closeDate": "01/01/2099",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "19.415"
+    ]
+   },
+   {
+    "id": "361480",
+    "number": "20260511-PCS",
+    "title": "Collections Stewardship",
+    "agencyCode": "NEH",
+    "agency": "National Endowment for the Humanities",
+    "openDate": "03/11/2026",
+    "closeDate": "12/15/2026",
+    "oppStatus": "posted",
+    "docType": "synopsis",
+    "cfdaList": [
+     "45.037"
+    ]
+   },
+   {
+    "id": "358676",
+    "number": "PDS-CAIRO-001-FY25",
+    "title": "U.S. Embassy Cairo Public Diplomacy Section  Annual Program Statement",
+    "agencyCode": "DOS-EGY",
+    "agency": "U.S. Mission to Egypt",
+    "openDate": "04/23/2025",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.040"
+    ]
+   },
+   {
+    "id": "355791",
+    "number": "TIRAMERICANSPACESFY24",
+    "title": "Meet the Corner Program FY2024",
+    "agencyCode": "DOS-ALB",
+    "agency": "U.S. Mission to Albania",
+    "openDate": "08/01/2024",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.022"
+    ]
+   },
+   {
+    "id": "348303",
+    "number": "TIRYOUTHFY23",
+    "title": "Advancing Youth Activism and Engagement FY2023",
+    "agencyCode": "DOS-ALB",
+    "agency": "U.S. Mission to Albania",
+    "openDate": "05/23/2023",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.900"
+    ]
+   },
+   {
+    "id": "346737",
+    "number": "TIRCVEFY23",
+    "title": "Countering Violent Extremism Small Grants Program FY2023",
+    "agencyCode": "DOS-ALB",
+    "agency": "U.S. Mission to Albania",
+    "openDate": "03/10/2023",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.900"
+    ]
+   },
+   {
+    "id": "345645",
+    "number": "693JJ92023",
+    "title": "State Electronic Crash Data Collection",
+    "agencyCode": "DOT-NHTSA",
+    "agency": "National Highway Traffic Safety Administration",
+    "openDate": "02/02/2023",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "20.614"
+    ]
+   },
+   {
+    "id": "333764",
+    "number": "PASITALYFY2102",
+    "title": "2nd Annual Program Statement PA Italy",
+    "agencyCode": "DOS-ITA",
+    "agency": "U.S. Mission to Italy",
+    "openDate": "05/24/2021",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.040"
+    ]
+   },
+   {
+    "id": "322814",
+    "number": "AFCP20",
+    "title": "AFCP 2020 Small Grants Competition",
+    "agencyCode": "DOS-EGY",
+    "agency": "U.S. Mission to Egypt",
+    "openDate": "12/02/2019",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.025"
+    ]
+   },
+   {
+    "id": "322815",
+    "number": "AFCPLG20",
+    "title": "AFCP 2020 Small Grants Competition",
+    "agencyCode": "DOS-EGY",
+    "agency": "U.S. Mission to Egypt",
+    "openDate": "12/02/2019",
+    "closeDate": "",
+    "oppStatus": "forecasted",
+    "docType": "forecast",
+    "cfdaList": [
+     "19.025"
+    ]
+   }
+  ],
+  "oppStatusOptions": [
+   {
+    "label": "posted",
+    "value": "posted",
+    "count": 12
+   },
+   {
+    "label": "closed",
+    "value": "closed",
+    "count": 914
+   },
+   {
+    "label": "archived",
+    "value": "archived",
+    "count": 1329
+   },
+   {
+    "label": "forecasted",
+    "value": "forecasted",
+    "count": 10
+   }
+  ],
+  "dateRangeOptions": [
+   {
+    "label": "Posted Date - Last 2 Weeks",
+    "value": "14",
+    "count": 2
+   },
+   {
+    "label": "Posted Date - Last 3 Weeks",
+    "value": "21",
+    "count": 3
+   },
+   {
+    "label": "Posted Date - Last 4 Weeks",
+    "value": "28",
+    "count": 4
+   },
+   {
+    "label": "Posted Date - Last 5 Weeks",
+    "value": "35",
+    "count": 5
+   },
+   {
+    "label": "Posted Date - Last 6 Weeks",
+    "value": "42",
+    "count": 6
+   },
+   {
+    "label": "Posted Date - Last 7 Weeks",
+    "value": "49",
+    "count": 6
+   },
+   {
+    "label": "Posted Date - Last 8 Weeks",
+    "value": "56",
+    "count": 7
+   }
+  ],
+  "suggestion": "",
+  "eligibilities": [
+   {
+    "label": "City or township governments",
+    "value": "02",
+    "count": 12
+   },
+   {
+    "label": "County governments",
+    "value": "01",
+    "count": 12
+   },
+   {
+    "label": "Independent school districts",
+    "value": "05",
+    "count": 4
+   },
+   {
+    "label": "Individuals",
+    "value": "21",
+    "count": 1
+   },
+   {
+    "label": "Native American tribal governments (Federally recognized)",
+    "value": "07",
+    "count": 10
+   },
+   {
+    "label": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education",
+    "value": "12",
+    "count": 16
+   },
+   {
+    "label": "Nonprofits that do not have a 501(c)(3) status with the IRS, other than institutions of higher education",
+    "value": "13",
+    "count": 1
+   },
+   {
+    "label": "Others (see text field entitled \"Additional Information on Eligibility\" for clarification)",
+    "value": "25",
+    "count": 6
+   },
+   {
+    "label": "Private institutions of higher education",
+    "value": "20",
+    "count": 11
+   },
+   {
+    "label": "Public and State controlled institutions of higher education",
+    "value": "06",
+    "count": 11
+   },
+   {
+    "label": "Special district governments",
+    "value": "04",
+    "count": 10
+   },
+   {
+    "label": "State governments",
+    "value": "00",
+    "count": 13
+   },
+   {
+    "label": "Unrestricted (i.e., open to any type of entity above), subject to any clarification in text field entitled \"Additional Information on Eligibility\"",
+    "value": "99",
+    "count": 1
+   }
+  ],
+  "fundingCategories": [
+   {
+    "label": "Arts",
+    "value": "AR",
+    "count": 11
+   },
+   {
+    "label": "Education",
+    "value": "ED",
+    "count": 1
+   },
+   {
+    "label": "Humanities",
+    "value": "HU",
+    "count": 11
+   },
+   {
+    "label": "Other (see text field entitled \"Explanation of Other Category of Funding Activity\" for clarification)",
+    "value": "O",
+    "count": 1
+   }
+  ],
+  "fundingInstruments": [
+   {
+    "label": "Cooperative Agreement",
+    "value": "CA",
+    "count": 4
+   },
+   {
+    "label": "Grant",
+    "value": "G",
+    "count": 17
+   },
+   {
+    "label": "Other",
+    "value": "O",
+    "count": 3
+   }
+  ],
+  "agencies": [
+   {
+    "subAgencyOptions": [
+     {
+      "label": "Bureau Of Educational and Cultural Affairs",
+      "value": "DOS-ECA",
+      "count": 2
+     },
+     {
+      "label": "U.S. Mission to Albania",
+      "value": "DOS-ALB",
+      "count": 3
+     },
+     {
+      "label": "U.S. Mission to Egypt",
+      "value": "DOS-EGY",
+      "count": 3
+     },
+     {
+      "label": "U.S. Mission to Italy",
+      "value": "DOS-ITA",
+      "count": 1
+     }
+    ],
+    "label": "Department of State",
+    "value": "DOS",
+    "count": 9
+   },
+   {
+    "subAgencyOptions": [
+     {
+      "label": "National Highway Traffic Safety Administration",
+      "value": "DOT-NHTSA",
+      "count": 1
+     }
+    ],
+    "label": "Department of Transportation",
+    "value": "DOT",
+    "count": 1
+   },
+   {
+    "subAgencyOptions": [],
+    "label": "National Endowment for the Arts",
+    "value": "NEA",
+    "count": 5
+   },
+   {
+    "subAgencyOptions": [],
+    "label": "National Endowment for the Humanities",
+    "value": "NEH",
+    "count": 7
+   }
+  ],
+  "accessKey": "",
+  "errorMsgs": []
+ }
+}

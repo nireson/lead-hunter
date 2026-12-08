@@ -1,0 +1,510 @@
+{
+ "errorcode": 0,
+ "msg": "Webservice Succeeds",
+ "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.IkdBZDlKNTNCZmk1QzV6c3lhbzVYZVJFZFh0NWlhVTBpMEZRckdKb2FEVjA9Ig.orwnFK3Jvt4B156vr9spSuJefsouBLRURf-Cl88hKGc",
+ "data": {
+  "id": 364098,
+  "revision": 2,
+  "opportunityNumber": "20261209-GE-GI-BP-BR-GGX",
+  "opportunityTitle": "Public Humanities Projects",
+  "owningAgencyCode": "NEH",
+  "listed": "L",
+  "flag2006": "N",
+  "opportunityCategory": {
+   "category": "D",
+   "description": "Discretionary"
+  },
+  "synopsis": {
+   "opportunityId": 364098,
+   "version": 2,
+   "agencyCode": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyAddressDesc": "[email removed]",
+   "agencyDetails": {
+    "code": "NEH",
+    "seed": "NEH",
+    "agencyName": "National Endowment for the Humanities",
+    "agencyCode": "NEH",
+    "topAgencyCode": "NEH"
+   },
+   "topAgencyDetails": {
+    "code": "NEH",
+    "seed": "NEH",
+    "agencyName": "National Endowment for the Humanities",
+    "agencyCode": "NEH",
+    "topAgencyCode": "NEH"
+   },
+   "synopsisDesc": "The National Endowment for the Humanities (NEH) Division of Lifelong Learning is accepting applications for the Public Humanities Projects program. The purpose of this program is to support projects that bring the ideas and insights of the humanities to life in three areas: (1) exhibitions, (2) historic site interpretations, and (3) public lectures and discussions. For 2027, NEH welcomes applications that promote deeper public understanding of the following topics: Western civilization and America’s place in it; great works of literature, history, philosophy, and theology and their relevance to contemporary questions; the 250th anniversary of the American Revolution; civic education; civil discourse; cultural literacy, and the practice of close reading. Public Lectures and Discussion Forums must address one of these interest areas.",
+   "responseDate": "Dec 16, 2026 12:00:00 AM EST",
+   "fundingDescLinkUrl": "https://www.neh.gov/grants/public/public-humanities-projects",
+   "fundingDescLinkDesc": "https://www.neh.gov/grants/public/public-humanities-projects",
+   "postingDate": "Oct 16, 2026 12:00:00 AM EDT",
+   "costSharing": false,
+   "numberOfAwards": "20",
+   "estimatedFunding": "6000000",
+   "estimatedFundingFormatted": "6,000,000",
+   "awardCeiling": "2000000",
+   "awardCeilingFormatted": "2,000,000",
+   "awardFloor": "1",
+   "awardFloorFormatted": "1",
+   "createTimeStamp": "Oct 20, 2026 01:22:53 PM EDT",
+   "modComments": "Amended humanities scholar requirements in the NOFO",
+   "createdDate": "Oct 16, 2026 10:17:03 AM EDT",
+   "lastUpdatedDate": "Oct 20, 2026 01:22:37 PM EDT",
+   "applicantTypes": [
+    {
+     "id": "00",
+     "description": "State governments"
+    },
+    {
+     "id": "04",
+     "description": "Special district governments"
+    },
+    {
+     "id": "06",
+     "description": "Public and State controlled institutions of higher education"
+    },
+    {
+     "id": "07",
+     "description": "Native American tribal governments (Federally recognized)"
+    },
+    {
+     "id": "20",
+     "description": "Private institutions of higher education"
+    },
+    {
+     "id": "12",
+     "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+    },
+    {
+     "id": "02",
+     "description": "City or township governments"
+    },
+    {
+     "id": "01",
+     "description": "County governments"
+    }
+   ],
+   "fundingInstruments": [
+    {
+     "id": "G",
+     "description": "Grant"
+    }
+   ],
+   "fundingActivityCategories": [
+    {
+     "id": "HU",
+     "description": "Humanities"
+    }
+   ],
+   "responseDateStr": "2026-12-16-00-00-00",
+   "postingDateStr": "2026-10-16-00-00-00",
+   "createTimeStampStr": "2026-10-20-13-22-53"
+  },
+  "agencyDetails": {
+   "code": "NEH",
+   "seed": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyCode": "NEH",
+   "topAgencyCode": "NEH"
+  },
+  "topAgencyDetails": {
+   "code": "NEH",
+   "seed": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyCode": "NEH",
+   "topAgencyCode": "NEH"
+  },
+  "synopsisAttachmentFolders": [
+   {
+    "id": 81452,
+    "opportunityId": 364098,
+    "folderType": "Full Announcement",
+    "folderName": "20261209-GE-GI-BP-BR-GGX-NOFO",
+    "zipLobSize": 1086240,
+    "createdDate": "Oct 20, 2026 01:22:52 PM EDT",
+    "lastUpdatedDate": "Oct 20, 2026 01:22:53 PM EDT",
+    "synopsisAttachments": [
+     {
+      "id": 355310,
+      "opportunityId": 364098,
+      "mimeType": "application/octet-stream",
+      "fileName": "NEH General Application Guide.pdf",
+      "fileDescription": "General Application Guide for Awards to Organizations",
+      "fileLobSize": 731714,
+      "createdDate": "Oct 20, 2026 01:22:52 PM EDT",
+      "synopsisAttFolderId": 81452
+     },
+     {
+      "id": 355311,
+      "opportunityId": 364098,
+      "mimeType": "application/octet-stream",
+      "fileName": "Public Humanities Projects 2026 NOFO 10202026.pdf",
+      "fileDescription": "Public Humanities Projects 2026 Funding Opportunity",
+      "fileLobSize": 423637,
+      "createdDate": "Oct 20, 2026 01:22:53 PM EDT",
+      "synopsisAttFolderId": 81452
+     }
+    ]
+   }
+  ],
+  "synopsisDocumentURLs": [],
+  "synAttChangeComments": [],
+  "cfdas": [
+   {
+    "id": 435852,
+    "opportunityId": 364098,
+    "cfdaNumber": "45.041",
+    "programTitle": "National Endowment for the Humanities: Public Humanities Projects"
+   }
+  ],
+  "opportunityHistoryDetails": [
+   {
+    "oppHistId": {
+     "opportunityId": 364098,
+     "revision": 1
+    },
+    "opportunityId": 364098,
+    "revision": 1,
+    "opportunityNumber": "20261209-GE-GI-BP-BR-GGX",
+    "opportunityTitle": "Public Humanities Projects",
+    "owningAgencyCode": "NEH",
+    "listed": "L",
+    "opportunityCategory": {
+     "category": "D",
+     "description": "Discretionary"
+    },
+    "synopsis": {
+     "id": {
+      "opportunityId": 364098,
+      "revision": 1
+     },
+     "opportunityId": 364098,
+     "revision": 1,
+     "version": 1,
+     "agencyCode": "NEH",
+     "agencyAddressDesc": "[email removed]",
+     "agencyDetails": {
+      "code": "NEH",
+      "seed": "NEH",
+      "agencyName": "National Endowment for the Humanities",
+      "agencyCode": "NEH",
+      "topAgencyCode": "NEH"
+     },
+     "synopsisDesc": "The National Endowment for the Humanities (NEH) Division of Lifelong Learning is accepting applications for the Public Humanities Projects program. The purpose of this program is to support projects that bring the ideas and insights of the humanities to life in three areas: (1) exhibitions, (2) historic site interpretations, and (3) public lectures and discussions. For 2027, NEH welcomes applications that promote deeper public understanding of the following topics: Western civilization and America’s place in it; great works of literature, history, philosophy, and theology and their relevance to contemporary questions; the 250th anniversary of the American Revolution; civic education; civil discourse; cultural literacy, and the practice of close reading. Public Lectures and Discussion Forums must address one of these interest areas.",
+     "responseDate": "Dec 16, 2026 12:00:00 AM EST",
+     "fundingDescLinkUrl": "https://www.neh.gov/grants/public/public-humanities-projects",
+     "fundingDescLinkDesc": "https://www.neh.gov/grants/public/public-humanities-projects",
+     "postingDate": "Oct 16, 2026 12:00:00 AM EDT",
+     "costSharing": false,
+     "numberOfAwards": "20",
+     "estimatedFunding": "6000000",
+     "estimatedFundingFormatted": "6,000,000",
+     "awardCeiling": "2000000",
+     "awardCeilingFormatted": "2,000,000",
+     "awardFloor": "1",
+     "awardFloorFormatted": "1",
+     "createTimeStamp": "Oct 20, 2026 01:16:41 PM EDT",
+     "actionType": "U",
+     "actionDate": "Oct 20, 2026 01:22:37 PM EDT",
+     "createdDate": "Oct 16, 2026 10:17:03 AM EDT",
+     "lastUpdatedDate": "Oct 16, 2026 10:17:03 AM EDT",
+     "applicantTypes": [
+      {
+       "id": "00",
+       "description": "State governments"
+      },
+      {
+       "id": "04",
+       "description": "Special district governments"
+      },
+      {
+       "id": "20",
+       "description": "Private institutions of higher education"
+      },
+      {
+       "id": "02",
+       "description": "City or township governments"
+      },
+      {
+       "id": "06",
+       "description": "Public and State controlled institutions of higher education"
+      },
+      {
+       "id": "07",
+       "description": "Native American tribal governments (Federally recognized)"
+      },
+      {
+       "id": "01",
+       "description": "County governments"
+      },
+      {
+       "id": "12",
+       "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+      }
+     ],
+     "fundingInstruments": [
+      {
+       "id": "G",
+       "description": "Grant"
+      }
+     ],
+     "fundingActivityCategories": [
+      {
+       "id": "HU",
+       "description": "Humanities"
+      }
+     ],
+     "responseDateStr": "2026-12-16-00-00-00",
+     "postingDateStr": "2026-10-16-00-00-00",
+     "createTimeStampStr": "2026-10-20-13-16-41"
+    },
+    "cfdas": [
+     {
+      "id": 435852,
+      "opportunityId": 364098,
+      "revision": 1,
+      "cfdaNumber": "45.041",
+      "programTitle": "National Endowment for the Humanities: Public Humanities Projects"
+     }
+    ],
+    "synopsisModifiedFields": [],
+    "forecastModifiedFields": []
+   }
+  ],
+  "opportunityPkgs": [
+   {
+    "id": 294407,
+    "topportunityId": 364098,
+    "familyId": 17,
+    "dialect": "XFDL2.2",
+    "opportunityNumber": "20261209-GE-GI-BP-BR-GGX",
+    "opportunityTitle": "Public Humanities Projects",
+    "cfdaNumber": "45.041",
+    "openingDate": "2026-10-16",
+    "closingDate": "2026-12-16",
+    "owningAgencyCode": "NEH",
+    "agencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "topAgencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "programTitle": "National Endowment for the Humanities: Public Humanities Projects",
+    "gracePeriod": 10,
+    "competitionId": "GE2026",
+    "competitionTitle": "Exhibitions: Planning",
+    "electronicRequired": "Y",
+    "expectedApplicationCount": 20,
+    "expectedApplicationSize": 40,
+    "openToApplicantType": 1,
+    "listed": "L",
+    "isMultiProject": "N",
+    "extension": "pdf",
+    "mimetype": "application/pdf",
+    "lastUpdate": "Oct 27, 2026 12:05:06 PM EDT",
+    "workspaceCompatibleFlag": "Y",
+    "packageId": "PKG00294407",
+    "openingDateStr": "2026-10-16-00-00-00",
+    "closingDateStr": "2026-12-16-00-00-00"
+   },
+   {
+    "id": 294408,
+    "topportunityId": 364098,
+    "familyId": 17,
+    "dialect": "XFDL2.2",
+    "opportunityNumber": "20261209-GE-GI-BP-BR-GGX",
+    "opportunityTitle": "Public Humanities Projects",
+    "cfdaNumber": "45.041",
+    "openingDate": "2026-10-16",
+    "closingDate": "2026-12-16",
+    "owningAgencyCode": "NEH",
+    "agencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "topAgencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "programTitle": "National Endowment for the Humanities: Public Humanities Projects",
+    "gracePeriod": 10,
+    "competitionId": "GI2026",
+    "competitionTitle": "Exhibitions: Implementation",
+    "electronicRequired": "Y",
+    "expectedApplicationCount": 20,
+    "expectedApplicationSize": 40,
+    "openToApplicantType": 1,
+    "listed": "L",
+    "isMultiProject": "N",
+    "extension": "pdf",
+    "mimetype": "application/pdf",
+    "lastUpdate": "Oct 20, 2026 01:22:41 PM EDT",
+    "workspaceCompatibleFlag": "Y",
+    "packageId": "PKG00294408",
+    "openingDateStr": "2026-10-16-00-00-00",
+    "closingDateStr": "2026-12-16-00-00-00"
+   },
+   {
+    "id": 294409,
+    "topportunityId": 364098,
+    "familyId": 17,
+    "dialect": "XFDL2.2",
+    "opportunityNumber": "20261209-GE-GI-BP-BR-GGX",
+    "opportunityTitle": "Public Humanities Projects",
+    "cfdaNumber": "45.041",
+    "openingDate": "2026-10-16",
+    "closingDate": "2026-12-16",
+    "owningAgencyCode": "NEH",
+    "agencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "topAgencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "programTitle": "National Endowment for the Humanities: Public Humanities Projects",
+    "gracePeriod": 10,
+    "competitionId": "BP2026",
+    "competitionTitle": "Historic Places: Planning",
+    "electronicRequired": "Y",
+    "expectedApplicationCount": 20,
+    "expectedApplicationSize": 40,
+    "openToApplicantType": 1,
+    "listed": "L",
+    "isMultiProject": "N",
+    "extension": "pdf",
+    "mimetype": "application/pdf",
+    "lastUpdate": "Oct 20, 2026 01:22:44 PM EDT",
+    "workspaceCompatibleFlag": "Y",
+    "packageId": "PKG00294409",
+    "openingDateStr": "2026-10-16-00-00-00",
+    "closingDateStr": "2026-12-16-00-00-00"
+   },
+   {
+    "id": 294410,
+    "topportunityId": 364098,
+    "familyId": 17,
+    "dialect": "XFDL2.2",
+    "opportunityNumber": "20261209-GE-GI-BP-BR-GGX",
+    "opportunityTitle": "Public Humanities Projects",
+    "cfdaNumber": "45.041",
+    "openingDate": "2026-10-16",
+    "closingDate": "2026-12-16",
+    "owningAgencyCode": "NEH",
+    "agencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "topAgencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "programTitle": "National Endowment for the Humanities: Public Humanities Projects",
+    "gracePeriod": 10,
+    "competitionId": "BR2026",
+    "competitionTitle": "Historic Places: Implementation",
+    "electronicRequired": "Y",
+    "expectedApplicationCount": 20,
+    "expectedApplicationSize": 40,
+    "openToApplicantType": 1,
+    "listed": "L",
+    "isMultiProject": "N",
+    "extension": "pdf",
+    "mimetype": "application/pdf",
+    "lastUpdate": "Oct 20, 2026 01:22:47 PM EDT",
+    "workspaceCompatibleFlag": "Y",
+    "packageId": "PKG00294410",
+    "openingDateStr": "2026-10-16-00-00-00",
+    "closingDateStr": "2026-12-16-00-00-00"
+   },
+   {
+    "id": 294411,
+    "topportunityId": 364098,
+    "familyId": 17,
+    "dialect": "XFDL2.2",
+    "opportunityNumber": "20261209-GE-GI-BP-BR-GGX",
+    "opportunityTitle": "Public Humanities Projects",
+    "cfdaNumber": "45.041",
+    "openingDate": "2026-10-16",
+    "closingDate": "2026-12-16",
+    "owningAgencyCode": "NEH",
+    "agencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "topAgencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "programTitle": "National Endowment for the Humanities: Public Humanities Projects",
+    "gracePeriod": 10,
+    "competitionId": "GGX2026",
+    "competitionTitle": "Public Lectures and Discussion Forums",
+    "electronicRequired": "Y",
+    "expectedApplicationCount": 20,
+    "expectedApplicationSize": 40,
+    "openToApplicantType": 1,
+    "listed": "L",
+    "isMultiProject": "N",
+    "extension": "pdf",
+    "mimetype": "application/pdf",
+    "lastUpdate": "Oct 20, 2026 01:22:50 PM EDT",
+    "workspaceCompatibleFlag": "Y",
+    "packageId": "PKG00294411",
+    "openingDateStr": "2026-10-16-00-00-00",
+    "closingDateStr": "2026-12-16-00-00-00"
+   }
+  ],
+  "closedOpportunityPkgs": [],
+  "originalDueDate": "Dec 16, 2026 12:00:00 AM EST",
+  "synopsisModifiedFields": [
+   "revision",
+   "version"
+  ],
+  "forecastModifiedFields": [],
+  "errorMessages": [],
+  "synPostDateInPast": true,
+  "docType": "synopsis",
+  "forecastHistCount": 0,
+  "synopsisHistCount": 0,
+  "assistCompatible": false,
+  "assistURL": "",
+  "relatedOpps": [],
+  "draftMode": "N",
+  "ost": "POSTED"
+ }
+}

@@ -312,7 +312,9 @@ async def test_pipeline_reports_progress_with_batch_counts(tmp_path: Path) -> No
 # --- workbook -------------------------------------------------------------------
 
 
-def test_deadline_sits_next_to_type_and_due_soon_is_highlighted(tmp_path: Path) -> None:
+def test_due_and_days_left_sit_after_organization_and_due_soon_is_highlighted(
+    tmp_path: Path,
+) -> None:
     today = date(2026, 11, 20)
     leads = [
         make_lead(
@@ -329,10 +331,14 @@ def test_deadline_sits_next_to_type_and_due_soon_is_highlighted(tmp_path: Path) 
     path = write_workbook(leads, tmp_path / "x.xlsx", info=RunInfo(generated=today))
     ws = load_workbook(path)["All leads"]
     header = [c.value for c in ws[1]]
-    assert header.index("Deadline") == header.index("Type") + 1
-    col = header.index("Deadline") + 1
+    assert header[:4] == ["Title", "Organization", "Due", "Days left"]
+    col = header.index("Due") + 1
     rows = {ws.cell(r, 1).value: r for r in range(2, ws.max_row + 1)}
     assert ws.cell(rows["Bid"], col).fill.fgColor.rgb.endswith("FFE0B2")
+    assert ws.cell(rows["Bid"], col).number_format == "mmm d, yyyy"
+    assert ws.cell(rows["Bid"], col + 1).value == 3
+    assert ws.cell(rows["Bid"], col + 1).fill.fgColor.rgb.endswith("FFE0B2")
+    assert ws.cell(rows["Later"], col + 1).value == 30
     assert not ws.cell(rows["Later"], col).fill.fgColor.rgb.endswith("FFE0B2")
     remote = header.index("Remote") + 1
     assert ws.cell(rows["Bid"], remote).value == "—"

@@ -4,8 +4,9 @@
 #
 # Every source is a public feed or documented API that allows automated access.
 # Swap in your own: a state or city procurement RSS feed, an industry
-# association's RFP board, or a trade newsletter on Substack. Federal contract
-# RFPs live on SAM.gov, whose API needs a free key; it isn't wired in here.
+# association's RFP board, or a trade newsletter on Substack. For federal contract
+# notices, add a `samgov` source (SAM.gov's public extract, no key): see
+# examples/site-contractor.yaml.
 profile:
   name: Contract work and funding for a small automation agency
   description: |

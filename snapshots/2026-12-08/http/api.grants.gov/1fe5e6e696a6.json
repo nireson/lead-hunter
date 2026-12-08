@@ -1,0 +1,221 @@
+{
+ "errorcode": 0,
+ "msg": "Webservice Succeeds",
+ "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.IkdBZDlKNTNCZmk1QzV6c3lhbzVYZVR6alpkZThmc01RaklNek9YOGd0ZGM9Ig.ji3vVipcqC1ho94ECJTuYYIEtioXQStgP7nqgjaFc9A",
+ "data": {
+  "id": 364195,
+  "revision": 1,
+  "opportunityNumber": "20270113-CHE",
+  "opportunityTitle": "Endowments for Advancing the Humanities",
+  "owningAgencyCode": "NEH",
+  "listed": "L",
+  "flag2006": "N",
+  "opportunityCategory": {
+   "category": "D",
+   "description": "Discretionary"
+  },
+  "synopsis": {
+   "opportunityId": 364195,
+   "version": 1,
+   "agencyCode": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyAddressDesc": "[email removed]",
+   "agencyDetails": {
+    "code": "NEH",
+    "seed": "NEH",
+    "agencyName": "National Endowment for the Humanities",
+    "agencyCode": "NEH",
+    "topAgencyCode": "NEH"
+   },
+   "topAgencyDetails": {
+    "code": "NEH",
+    "seed": "NEH",
+    "agencyName": "National Endowment for the Humanities",
+    "agencyCode": "NEH",
+    "topAgencyCode": "NEH"
+   },
+   "synopsisDesc": "These awards provide funds for 20-year term endowments to support long-term work in the humanities on college and university campuses and at independent educational and research institutions.",
+   "responseDate": "Jan 13, 2027 12:00:00 AM EST",
+   "fundingDescLinkUrl": "https://www.neh.gov/program/endowments-advancing-humanities",
+   "fundingDescLinkDesc": "https://www.neh.gov/program/endowments-advancing-humanities",
+   "postingDate": "Nov 02, 2026 12:00:00 AM EST",
+   "costSharing": true,
+   "numberOfAwards": "5",
+   "estimatedFunding": "10000000",
+   "estimatedFundingFormatted": "10,000,000",
+   "awardCeiling": "3100000",
+   "awardCeilingFormatted": "3,100,000",
+   "awardFloor": "1000000",
+   "awardFloorFormatted": "1,000,000",
+   "createTimeStamp": "Nov 02, 2026 10:14:45 AM EST",
+   "createdDate": "Nov 02, 2026 10:14:43 AM EST",
+   "lastUpdatedDate": "Nov 02, 2026 10:14:43 AM EST",
+   "applicantTypes": [
+    {
+     "id": "02",
+     "description": "City or township governments"
+    },
+    {
+     "id": "07",
+     "description": "Native American tribal governments (Federally recognized)"
+    },
+    {
+     "id": "12",
+     "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+    },
+    {
+     "id": "20",
+     "description": "Private institutions of higher education"
+    },
+    {
+     "id": "06",
+     "description": "Public and State controlled institutions of higher education"
+    },
+    {
+     "id": "04",
+     "description": "Special district governments"
+    },
+    {
+     "id": "01",
+     "description": "County governments"
+    },
+    {
+     "id": "00",
+     "description": "State governments"
+    }
+   ],
+   "fundingInstruments": [
+    {
+     "id": "O",
+     "description": "Other"
+    }
+   ],
+   "fundingActivityCategories": [
+    {
+     "id": "HU",
+     "description": "Humanities"
+    }
+   ],
+   "responseDateStr": "2027-01-13-00-00-00",
+   "postingDateStr": "2026-11-02-00-00-00",
+   "createTimeStampStr": "2026-11-02-10-14-45"
+  },
+  "agencyDetails": {
+   "code": "NEH",
+   "seed": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyCode": "NEH",
+   "topAgencyCode": "NEH"
+  },
+  "topAgencyDetails": {
+   "code": "NEH",
+   "seed": "NEH",
+   "agencyName": "National Endowment for the Humanities",
+   "agencyCode": "NEH",
+   "topAgencyCode": "NEH"
+  },
+  "synopsisAttachmentFolders": [
+   {
+    "id": 81537,
+    "opportunityId": 364195,
+    "folderType": "Full Announcement",
+    "folderName": "20270113-CHE-NOFO",
+    "zipLobSize": 1174601,
+    "createdDate": "Nov 02, 2026 10:14:44 AM EST",
+    "lastUpdatedDate": "Nov 02, 2026 10:14:45 AM EST",
+    "synopsisAttachments": [
+     {
+      "id": 355510,
+      "opportunityId": 364195,
+      "mimeType": "application/octet-stream",
+      "fileName": "EATH NOFO 2027.pdf",
+      "fileDescription": "Endowments for Advancing the Humanities Notice of Funding Opportunity",
+      "fileLobSize": 520701,
+      "createdDate": "Nov 02, 2026 10:14:44 AM EST",
+      "synopsisAttFolderId": 81537
+     },
+     {
+      "id": 355511,
+      "opportunityId": 364195,
+      "mimeType": "application/octet-stream",
+      "fileName": "NEH General Application Guide.pdf",
+      "fileDescription": "NEH General Application Guide for Awards to Organizations",
+      "fileLobSize": 731714,
+      "createdDate": "Nov 02, 2026 10:14:45 AM EST",
+      "synopsisAttFolderId": 81537
+     }
+    ]
+   }
+  ],
+  "synopsisDocumentURLs": [],
+  "synAttChangeComments": [],
+  "cfdas": [
+   {
+    "id": 436031,
+    "opportunityId": 364195,
+    "cfdaNumber": "45.043",
+    "programTitle": "National Endowment for the Humanities: Endowments for Advancing the Humanities"
+   }
+  ],
+  "opportunityHistoryDetails": [],
+  "opportunityPkgs": [
+   {
+    "id": 294497,
+    "topportunityId": 364195,
+    "familyId": 17,
+    "dialect": "XFDL2.2",
+    "opportunityNumber": "20270113-CHE",
+    "opportunityTitle": "Endowments for Advancing the Humanities",
+    "cfdaNumber": "45.043",
+    "openingDate": "2026-11-02",
+    "closingDate": "2027-01-13",
+    "owningAgencyCode": "NEH",
+    "agencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "topAgencyDetails": {
+     "code": "NEH",
+     "seed": "NEH",
+     "agencyName": "National Endowment for the Humanities",
+     "agencyCode": "NEH",
+     "topAgencyCode": "NEH"
+    },
+    "programTitle": "National Endowment for the Humanities: Endowments for Advancing the Humanities",
+    "gracePeriod": 10,
+    "competitionId": "CHE2027",
+    "competitionTitle": "Endowments for Advancing the Humanities",
+    "electronicRequired": "Y",
+    "expectedApplicationCount": 25,
+    "expectedApplicationSize": 20,
+    "openToApplicantType": 1,
+    "listed": "L",
+    "isMultiProject": "N",
+    "extension": "pdf",
+    "mimetype": "application/pdf",
+    "lastUpdate": "Nov 02, 2026 10:14:43 AM EST",
+    "workspaceCompatibleFlag": "Y",
+    "packageId": "PKG00294497",
+    "openingDateStr": "2026-11-02-00-00-00",
+    "closingDateStr": "2027-01-13-00-00-00"
+   }
+  ],
+  "closedOpportunityPkgs": [],
+  "originalDueDate": "Jan 13, 2027 12:00:00 AM EST",
+  "synopsisModifiedFields": [],
+  "forecastModifiedFields": [],
+  "errorMessages": [],
+  "synPostDateInPast": true,
+  "docType": "synopsis",
+  "forecastHistCount": 0,
+  "synopsisHistCount": 0,
+  "assistCompatible": false,
+  "assistURL": "",
+  "relatedOpps": [],
+  "draftMode": "N",
+  "ost": "POSTED"
+ }
+}

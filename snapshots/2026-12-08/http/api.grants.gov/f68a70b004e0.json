@@ -1,0 +1,188 @@
+{
+ "errorcode": 0,
+ "msg": "Webservice Succeeds",
+ "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.IklMTldzS21lQTdSK2lDMVdnczJaWTB0MStNWjhhTXQ0OTRIRlI1OFZEcGc9Ig.Z59N5IzNWjndOjxaOFwqH1foITUR5dujb-wPmqUe2AQ",
+ "data": {
+  "id": 364303,
+  "revision": 1,
+  "opportunityNumber": "NEAPS2605",
+  "opportunityTitle": "NEA Jazz Masters Tribute Concert and Related Events, FY 2027",
+  "owningAgencyCode": "NEA",
+  "listed": "L",
+  "flag2006": "N",
+  "opportunityCategory": {
+   "category": "D",
+   "description": "Discretionary"
+  },
+  "synopsis": {
+   "opportunityId": 364303,
+   "version": 1,
+   "agencyCode": "NEA",
+   "agencyName": "National Endowment for the Arts",
+   "agencyAddressDesc": "NEA Staff",
+   "agencyDetails": {
+    "code": "NEA",
+    "seed": "NEA",
+    "agencyName": "National Endowment for the Arts",
+    "agencyCode": "NEA",
+    "topAgencyCode": "NEA"
+   },
+   "topAgencyDetails": {
+    "code": "NEA",
+    "seed": "NEA",
+    "agencyName": "National Endowment for the Arts",
+    "agencyCode": "NEA",
+    "topAgencyCode": "NEA"
+   },
+   "synopsisDesc": "The purpose of this Program Solicitation is to select an organization (“Cooperator”) to support the National Endowment for the Arts (Arts Endowment) with the 2028 National Endowment for the Arts Jazz Masters Tribute Concert and related events. The Cooperator is expected to coordinate a range of activities, including a live concert, webcast, video tributes, and other associated activities.\n\nThis award will be made as a cooperative agreement. A cooperative agreement is a funding mechanism in which the federal agency (the Arts Endowment) maintains substantial involvement in carrying out the supported project in partnership with the award recipient (known as a Cooperator). \n\nEligible applicants include nonprofit, tax-exempt 501(c)(3), U.S. organizations; units of state or local government; federally-recognized tribal communities or tribes; and the six Regional Arts Organizations (RAOs).",
+   "responseDate": "Jan 14, 2027 12:00:00 AM EST",
+   "fundingDescLinkUrl": "https://www.arts.gov/grants/2028-national-endowment-arts-jazz-masters-tribute-concert-and-related-events",
+   "fundingDescLinkDesc": "Opportunity Guidelines and Application Instructions",
+   "postingDate": "Nov 24, 2026 12:00:00 AM EST",
+   "costSharing": false,
+   "awardCeiling": "475000",
+   "awardCeilingFormatted": "475,000",
+   "awardFloor": "475000",
+   "awardFloorFormatted": "475,000",
+   "createTimeStamp": "Nov 24, 2026 09:24:26 AM EST",
+   "createdDate": "Nov 24, 2026 09:24:26 AM EST",
+   "lastUpdatedDate": "Nov 24, 2026 09:24:26 AM EST",
+   "applicantTypes": [
+    {
+     "id": "00",
+     "description": "State governments"
+    },
+    {
+     "id": "05",
+     "description": "Independent school districts"
+    },
+    {
+     "id": "01",
+     "description": "County governments"
+    },
+    {
+     "id": "04",
+     "description": "Special district governments"
+    },
+    {
+     "id": "12",
+     "description": "Nonprofits having a 501(c)(3) status with the IRS, other than institutions of higher education"
+    },
+    {
+     "id": "02",
+     "description": "City or township governments"
+    },
+    {
+     "id": "06",
+     "description": "Public and State controlled institutions of higher education"
+    },
+    {
+     "id": "07",
+     "description": "Native American tribal governments (Federally recognized)"
+    },
+    {
+     "id": "20",
+     "description": "Private institutions of higher education"
+    }
+   ],
+   "fundingInstruments": [
+    {
+     "id": "CA",
+     "description": "Cooperative Agreement"
+    }
+   ],
+   "fundingActivityCategories": [
+    {
+     "id": "AR",
+     "description": "Arts"
+    }
+   ],
+   "responseDateStr": "2027-01-14-00-00-00",
+   "postingDateStr": "2026-11-24-00-00-00",
+   "createTimeStampStr": "2026-11-24-09-24-26"
+  },
+  "agencyDetails": {
+   "code": "NEA",
+   "seed": "NEA",
+   "agencyName": "National Endowment for the Arts",
+   "agencyCode": "NEA",
+   "topAgencyCode": "NEA"
+  },
+  "topAgencyDetails": {
+   "code": "NEA",
+   "seed": "NEA",
+   "agencyName": "National Endowment for the Arts",
+   "agencyCode": "NEA",
+   "topAgencyCode": "NEA"
+  },
+  "synopsisAttachmentFolders": [],
+  "synopsisDocumentURLs": [],
+  "synAttChangeComments": [],
+  "cfdas": [
+   {
+    "id": 436223,
+    "opportunityId": 364303,
+    "cfdaNumber": "45.024",
+    "programTitle": "Promotion of the Arts Grants to Organizations and Individuals"
+   }
+  ],
+  "opportunityHistoryDetails": [],
+  "opportunityPkgs": [
+   {
+    "id": 294615,
+    "topportunityId": 364303,
+    "familyId": 17,
+    "dialect": "XFDL2.2",
+    "opportunityNumber": "NEAPS2605",
+    "opportunityTitle": "NEA Jazz Masters Tribute Concert and Related Events, FY 2027",
+    "cfdaNumber": "45.024",
+    "openingDate": "2026-11-24",
+    "closingDate": "2027-01-14",
+    "owningAgencyCode": "NEA",
+    "agencyDetails": {
+     "code": "NEA",
+     "seed": "NEA",
+     "agencyName": "National Endowment for the Arts",
+     "agencyCode": "NEA",
+     "topAgencyCode": "NEA"
+    },
+    "topAgencyDetails": {
+     "code": "NEA",
+     "seed": "NEA",
+     "agencyName": "National Endowment for the Arts",
+     "agencyCode": "NEA",
+     "topAgencyCode": "NEA"
+    },
+    "programTitle": "Promotion of the Arts Grants to Organizations and Individuals",
+    "competitionId": "NEAPS2605",
+    "competitionTitle": "NEA Jazz Masters Tribute Concert and Related Events, FY 2027",
+    "electronicRequired": "Y",
+    "expectedApplicationCount": 30,
+    "openToApplicantType": 1,
+    "listed": "L",
+    "isMultiProject": "N",
+    "extension": "pdf",
+    "mimetype": "application/pdf",
+    "lastUpdate": "Nov 24, 2026 09:24:23 AM EST",
+    "workspaceCompatibleFlag": "Y",
+    "packageId": "PKG00294615",
+    "openingDateStr": "2026-11-24-00-00-00",
+    "closingDateStr": "2027-01-14-00-00-00"
+   }
+  ],
+  "closedOpportunityPkgs": [],
+  "originalDueDate": "Jan 14, 2027 12:00:00 AM EST",
+  "synopsisModifiedFields": [],
+  "forecastModifiedFields": [],
+  "errorMessages": [],
+  "synPostDateInPast": true,
+  "docType": "synopsis",
+  "forecastHistCount": 0,
+  "synopsisHistCount": 0,
+  "assistCompatible": false,
+  "assistURL": "",
+  "relatedOpps": [],
+  "draftMode": "N",
+  "ost": "POSTED"
+ }
+}

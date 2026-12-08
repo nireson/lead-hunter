@@ -95,12 +95,14 @@ async def run_pipeline(
     raw: list[RawLead] = []
     for result in results:
         raw.extend(result.leads)
+        rejected.extend(result.rejected)
         summary.by_source[result.source] = len(result.leads)
         summary.source_stats[result.source] = SourceStats(
             leads=len(result.leads),
             too_old=result.too_old,
             over_limit=result.over_limit,
             undated=result.undated,
+            off_keywords=len(result.rejected),
             error=result.errors[0] if result.errors else None,
         )
         summary.errors.extend(result.errors)
@@ -108,10 +110,15 @@ async def run_pipeline(
         summary.failed_sources += bool(result.errors)
     summary.raw_leads = len(raw)
 
-    # 2. Cheap filters before spending tokens.
-    candidates = filters.prefilter(
-        filters.dedupe_raw(raw, rejected), config.criteria, cutoff, rejected
-    )
+    # 2. Cheap filters before spending tokens: the same post twice, amendments of one
+    #    bid, items past the due date their source gives, then keywords.
+    unique = filters.dedupe_raw(raw, rejected)
+    before = len(rejected)
+    unique = filters.collapse_reposts(unique, rejected)
+    summary.reposts_collapsed = len(rejected) - before
+    before = len(rejected)
+    candidates = filters.prefilter(unique, config.criteria, cutoff, rejected, now=now)
+    summary.closed_before_model = sum(1 for r in rejected[before:] if r.stage == "closed")
     summary.after_prefilter = len(candidates)
     if opts.seen_store is not None:
         candidates = opts.seen_store.unseen(candidates)
