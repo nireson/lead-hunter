@@ -2,7 +2,7 @@
 
 Pulls contract leads, grants, RFPs, job postings and calls for pitches from RSS feeds and public APIs, has an LLM turn each one into structured data, filters them against criteria you set in a YAML file, and hands you a sorted Excel workbook. It runs on Claude or on a local model through Ollama.
 
-![Six steps: the YAML config, the run in a terminal, the All leads sheet, the Overview's top leads, its funnel and colour key, and the Filtered out sheet](docs/demo.gif)
+![Six steps from a real run on 2026-12-08 public bid data: the site contractor's config, the run, the All leads sheet, the Overview's top leads, the funnel and sources, and the Filtered out sheet](docs/demo.gif)
 
 Try it without an API key or network access:
 
@@ -41,9 +41,9 @@ sources:
     query: contractor
 ```
 
-And a run gives you a workbook like this one, from the agency demo:
+And a run gives you a workbook like this one, from the site-contractor config on SAM.gov and LA RAMP bids retrieved 2026-12-08:
 
-![All leads sheet from the agency demo: contracts with hourly rates, a city RFP and two grants with deadlines, link checks](docs/agency-workbook.png)
+![All leads sheet from a real run: nine open site-work bids from the VA, LA Public Works, the Forest Service, NOAA and LA County, with due dates and days left](docs/site-contractor-leads.png)
 
 ## Why I built this
 
@@ -55,7 +55,7 @@ This version pulls the specifics out into a config file, so the same pipeline wo
 
 A workbook that opens on an **Overview** sheet: the top five leads with links and deadlines, then the criteria the run used, the funnel from items collected to leads kept (drawn as bars in Excel), what each link-check result means, per-source counts and anything that went wrong.
 
-![Overview sheet: top leads, criteria and the funnel](docs/overview.png)
+![Overview sheet from the real site-contractor run: top leads, criteria, the funnel from 34 notices to 9 leads, and counts by source](docs/overview.png)
 
 The **All leads** sheet has one row per lead:
 
@@ -66,13 +66,13 @@ The **All leads** sheet has one row per lead:
 - **Estimates** from per-word or per-piece rates show with a `~`. A grant award, a bid's contract value or a project budget stays the amount the post states, not an hourly rate.
 - **Housekeeping.** Dates are real date cells, links have tracking parameters removed, and the sheets print landscape, one page wide, with the header row repeated.
 
-Here it is from the journalism demo, where pay comes per word and per piece as often as by the hour:
+Here it is for the video-studio config, on SAM.gov, Grants.gov, NYC City Record and LA RAMP data from the same day:
 
-![All leads sheet from the journalism demo](docs/workbook.png)
+![All leads sheet from a real run: five media and communications leads from the NEA, Port of Long Beach, Ginnie Mae, the Housing Authority of LA and the NEH](docs/video-studio-leads.png)
 
 **Pay stated** and **Pay not stated** split the same rows. **Filtered out** lists everything the run dropped, with the stage and the reason ("pay $16/hr < $50/hr (post says: $16/hour)", "you may not be eligible: open only to public libraries", "deadline passed (2026-11-13)", "dead link (HTTP 404)", "contains excluded keyword 'janitorial'"), so you can check the filter instead of trusting it. The stage column is tinted so rows group at a glance. Rows on every sheet are sized to their wrapped text, so the sheets read the same in Excel, Numbers or Google Sheets.
 
-The screenshots and GIF come from the offline demos, which use fictional organizations and `.example` domains and replays sample model answers instead of calling a model. They aren't Excel screenshots: `scripts/render_workbook.py` draws each sheet as HTML from the workbook's own cells, widths and styles, and `scripts/make_demo.sh` screenshots that with headless Chrome. The All leads images show the first nine or ten columns; the rest (how $/hr was figured, remote, why it matched, source, dates, confidence, tags, summary) continue to the right.
+The screenshots and GIF come from real public data: the 2026-12-08 snapshot in `snapshots/`, replayed offline with the qwen3.5:9b answers recorded when I ran both configs live that day (sources and licenses in [SOURCES.md](SOURCES.md)). The Why it fits column is model output. They aren't Excel screenshots: `scripts/render_workbook.py` draws each sheet as HTML from the workbook's own cells, widths and styles, and `scripts/make_demo.sh` screenshots that with headless Chrome. The All leads images show the first six columns; the rest (link, link check, pay, source, dates, confidence, summary) continue to the right.
 
 ## Running it for real
 
@@ -323,7 +323,7 @@ src/leadhunter/
   fixtures.py    offline HTTP transport used by the demo and tests
   demo_data/     synthetic feeds, routes and recorded model answers (agency/ for --agency)
 scripts/
-  make_demo.sh        regenerates docs/demo.gif and the screenshots
+  make_demo.sh        regenerates docs/demo.gif, the screenshots and samples/ from the snapshot
   render_workbook.py  draws a workbook sheet as HTML for headless-browser screenshots
 ```
 

@@ -275,7 +275,7 @@ body {{ margin:0; background:#1e2127; }}
 .win {{ margin:0; padding:0; }}
 .title {{ background:#2c313a; padding:10px 14px; }}
 .dot {{ display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px; }}
-pre {{ margin:0; padding:18px 22px; color:#d7dae0;
+pre {{ margin:0; padding:18px 22px; color:#d7dae0; white-space:pre-wrap;
       font:15px/1.45 Menlo, 'SF Mono', Consolas, monospace; }}
 .p {{ color:#98c379; }} b {{ color:#ffffff; }} .ok {{ color:#98c379; }}
 .h {{ color:#61afef; font-weight:700; }} .dim {{ color:#7f848e; }}

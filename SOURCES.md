@@ -99,6 +99,17 @@ text, using the same code the live sources use (`src/leadhunter/scrub.py`).
   dates). No copy is committed.
 - **Used for:** `examples/town-bids.yaml`, the title-only town feed case.
 
+## Screenshots, GIF and sample workbooks
+
+- `samples/site-contractor-2026-12-08.xlsx` and `samples/video-studio-2026-12-08.xlsx` are
+  derived from the 2026-12-08 snapshot above: `lead-hunter run --from-snapshot` with the
+  recorded `qwen3.5:9b` answers. Contact fields are scrubbed as described above.
+- `docs/demo.gif`, `docs/site-contractor-leads.png`, `docs/video-studio-leads.png` and
+  `docs/overview.png` are renderings of those workbooks made by `scripts/make_demo.sh`. The GIF's
+  first frame is an excerpt of `examples/site-contractor.yaml` (header comments, criteria and
+  settings left out).
+- No photos, logos or third-party media are used.
+
 ## What is model output
 
 - The **Why it fits (model)** and **Summary (model)** columns in a workbook are written by the
@@ -114,4 +125,6 @@ text, using the same code the live sources use (`src/leadhunter/scrub.py`).
 ## Fictional data
 
 The offline demos (`lead-hunter demo`, `lead-hunter demo --agency`) use invented
-organizations on `.example` domains, with replayed sample answers. They are not real data.
+organizations on `.example` domains, with replayed sample answers. They are not real data, and
+no committed screenshot or GIF comes from them. The unit-test fixtures outside
+`tests/fixtures/real/` are synthetic too.
