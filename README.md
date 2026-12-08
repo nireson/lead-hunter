@@ -87,7 +87,7 @@ The full list, with cases from the real data, is in [docs/limitations.md](docs/l
 
 ## Want this for your team?
 
-I set up lead searches like this for small teams through [Tidemill](https://tidemillworks.com): your profile and service area, the feeds your market publishes, a daily scheduled run, and the workbook or a shared sheet delivered where your team looks. [docs/setup-checklist.md](docs/setup-checklist.md) lists what I'd need from you and what it won't do.
+I set up lead searches like this for small teams through [Tidemill](https://tidemillworks.com) or [Upwork](https://www.upwork.com/freelancers/~013b6b47ed435118a5): your profile and service area, the feeds your market publishes, a daily scheduled run, and the workbook or a shared sheet delivered where your team looks. [docs/setup-checklist.md](docs/setup-checklist.md) lists what I'd need from you and what it won't do.
 
 ---
 
