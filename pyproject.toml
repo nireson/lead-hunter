@@ -1,7 +1,7 @@
 [project]
 name = "lead-hunter"
 version = "0.1.0"
-description = "Collect leads (jobs, gigs, calls for pitches) from RSS and public APIs, extract and filter them with Claude, and export a tidy Excel workbook."
+description = "Configurable lead finder: RSS feeds and public APIs (Grants.gov, HN, Mastodon) -> LLM extraction (Claude or a local model via Ollama) -> filtered, deduped Excel workbook. Contract leads, grants, RFPs, jobs and calls for pitches."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

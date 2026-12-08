@@ -1,16 +1,45 @@
 # lead-hunter
 
-Pulls job postings, freelance gigs, grants and calls for pitches from RSS feeds and public APIs, has an LLM turn each one into structured data, filters them against criteria you set in a YAML file, and hands you a sorted Excel workbook. It runs on Claude or on a local model through Ollama.
+Pulls contract leads, grants, RFPs, job postings and calls for pitches from RSS feeds and public APIs, has an LLM turn each one into structured data, filters them against criteria you set in a YAML file, and hands you a sorted Excel workbook. It runs on Claude or on a local model through Ollama.
 
-![The demo run in a terminal, then the workbook's All leads, Overview and Filtered out sheets](docs/demo.gif)
+![Five steps: the YAML config, the run in a terminal, the All leads sheet, the Overview sheet, and the Filtered out sheet](docs/demo.gif)
 
 Try it without an API key or network access:
 
 ```bash
 git clone https://github.com/nireson/lead-hunter.git && cd lead-hunter
 uv sync
-uv run lead-hunter demo        # writes output/demo-leads.xlsx from bundled sample data
+uv run lead-hunter demo --agency   # small-business sample: grants, city RFPs, contract posts
+uv run lead-hunter demo            # journalism sample: jobs and calls for pitches
 ```
+
+Both write a workbook to `output/` from bundled sample data. The organizations are fictional and the model's answers are replayed, so nothing is fetched and no model is called.
+
+## You write this, you get this
+
+The whole setup for a small agency looking for contracts and funding is a file like this (trimmed from [`agency-leads.yaml`](examples/agency-leads.yaml)):
+
+```yaml
+profile:
+  name: Contract work and funding for a small automation agency
+  description: |
+    Contracts and RFPs for websites, internal tools, data pipelines and AI
+    integrations, companies asking for contractors, and grants a small
+    for-profit business can apply for. Not staff jobs, not hardware.
+criteria:
+  min_hourly_rate: 90
+  lead_types: [contract, freelance, rfp, grant, other]
+sources:
+  - type: grantsgov
+    categories: [business_and_commerce, information_and_statistics]
+  - type: hackernews
+    thread: who_is_hiring
+    query: contractor
+```
+
+And a run gives you a workbook like this one, from the agency demo:
+
+![All leads sheet from the agency demo: contracts with hourly rates, a city RFP and two grants with deadlines, link checks](docs/agency-workbook.png)
 
 ## Why I built this
 
@@ -20,17 +49,19 @@ This version pulls the specifics out into a config file, so the same pipeline wo
 
 ## What you get
 
-A workbook that opens on an **Overview** sheet: the criteria the run used, the funnel from items collected to leads kept, per-source counts and anything that went wrong.
+A workbook that opens on an **Overview** sheet: the top five leads with links, then the criteria the run used, the funnel from items collected to leads kept (drawn as bars in Excel), per-source counts and anything that went wrong.
 
-![Overview sheet: criteria, funnel and sources](docs/overview.png)
+![Overview sheet: top leads, criteria and the funnel](docs/overview.png)
 
 The **All leads** sheet has one row per lead, sorted so stated, higher pay comes first. The posting link and the link check sit right after the title and organization, so you can open a lead without scrolling: the check reads green for a link that loaded and is shaded amber for one the site blocked or that `robots.txt` told the tool not to fetch. Pay is in two numeric columns (Min and Max $/hr) so Excel's sort and number filters work. Next to them is the pay wording quoted from the post and how the hourly figure was worked out. Estimates from per-word or per-piece rates show with a `~`. Dates are real date cells, links have tracking parameters removed, and the sheets print landscape, one page wide, with the header row repeated.
 
-![All leads sheet](docs/workbook.png)
+Here it is from the journalism demo, where pay comes per word and per piece as often as by the hour:
 
-**Pay stated** and **Pay not stated** split the same rows. **Filtered out** lists everything the run dropped, with the stage and the reason ("pay $16/hr < $50/hr (post says: $16/hour)", "not remote (onsite)", "dead link (HTTP 404)", "contains excluded keyword 'unpaid'"), so you can check the filter instead of trusting it.
+![All leads sheet from the journalism demo](docs/workbook.png)
 
-The screenshots and GIF come from the offline demo, which uses fictional organizations and `.example` domains and replays sample model answers instead of calling a model. They aren't Excel screenshots: `scripts/render_workbook.py` draws each sheet as HTML from the workbook's own cells, widths and styles, and `scripts/make_demo.sh` screenshots that with headless Chrome. The All leads image shows the first eight columns; the rest (how $/hr was figured, remote, deadline, why it matched, source, dates, confidence, tags, summary) continue to the right.
+**Pay stated** and **Pay not stated** split the same rows. **Filtered out** lists everything the run dropped, with the stage and the reason ("pay $16/hr < $50/hr (post says: $16/hour)", "you may not be eligible: open only to public libraries", "dead link (HTTP 404)", "contains excluded keyword 'janitorial'"), so you can check the filter instead of trusting it. Rows are sized to their wrapped text, so the sheet reads the same in Excel, Numbers or Google Sheets.
+
+The screenshots and GIF come from the offline demos, which use fictional organizations and `.example` domains and replays sample model answers instead of calling a model. They aren't Excel screenshots: `scripts/render_workbook.py` draws each sheet as HTML from the workbook's own cells, widths and styles, and `scripts/make_demo.sh` screenshots that with headless Chrome. The All leads images show the first eight columns; the rest (how $/hr was figured, remote, deadline, why it matched, source, dates, confidence, tags, summary) continue to the right.
 
 ## Running it for real
 
@@ -58,13 +89,35 @@ uv run lead-hunter run -c examples/journalism.yaml --ollama qwen3.5:9b
 
 Any OpenAI-compatible server works the same way (LM Studio, vLLM, OpenAI): set `llm.provider: openai`, `base_url`, `model`, and `api_key_env` if it needs a key. With a local reasoning model, also set `reasoning_effort: none`. Without it a model like qwen3.5 thinks before every answer: in one test a two-post batch took 106 seconds and 4,800 output tokens with thinking on, and 10 seconds and 640 tokens with it off. The tool sends `none` automatically when `base_url` is an Ollama server on port 11434.
 
-Each run writes `output/<name>-<date>.xlsx`. An existing workbook is never overwritten, including one named with `-o`: a second run writes `-2.xlsx`. Posts the model has already read are remembered per search (profile, criteria and model), so two configs that share a feed each see every post. Other flags: `--no-validate` skips the link check, `--no-state` ignores that cache, `-o path.xlsx` sets the output file, `-v` shows why each lead was dropped. `run` exits with status 1 if every source failed or an LLM batch failed (`--strict`: if any source failed), so a cron job notices.
+Each run writes `output/<name>-<date>.xlsx` and never overwrites an earlier workbook (a second run writes `-2.xlsx`). The output path is checked before anything is fetched, so a typo in `-o` fails in the first second, not after the model has done its work. Other flags: `--no-validate` skips the link check, `--no-state` ignores the seen-posts cache, `-v` shows why each lead was dropped. `run` exits with status 1 if every source failed or an LLM batch failed (`--strict`: if any source failed).
 
-### One real run
+To run it every morning, a cron line is enough:
 
-On 2026-12-08 I ran `examples/journalism.yaml` against the live feeds with `--ollama qwen3.5:9b` on a Mac:
+```cron
+# 7:00 every weekday; the workbook lands in output/ with the date in its name
+0 7 * * 1-5  cd ~/lead-hunter && uv run --env-file .env lead-hunter run -c examples/agency-leads.yaml >> output/cron.log 2>&1
+```
+
+### Real runs
+
+I ran the example configs against the live feeds on 2026-12-08 with `--ollama qwen3.5:9b` on a Mac. The fetched posts and the workbooks stay on my machine; only these counts are here.
+
+| Config | Sources | Collected | Model found | Kept | Links OK / flagged | Time |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `journalism.yaml` | JournalismJobs, 2 Substack roundups, 3 Mastodon hashtags | 29 | 39 | 12 | 9 / 3 | ~7.5 min |
+| `agency-leads.yaml` | 2 Grants.gov searches, 2 HN hiring-thread searches | 29 | 16 | 12 | 11 / 1 | ~4 min |
+| `agency-leads.yaml`, later the same day | same | 23 | 16 | 10 | 10 / 0 | ~4.5 min |
+
+**Counts swing from run to run**, and not only because new posts appear. The HN search for "contractor" returned 20 comments in the first agency run, 14 in the later one and as few as 4 in another run that day, with no config change. If you clone this and get fewer leads than the table, that's the feeds, not a broken install.
+
+I went through the ten leads in the later agency run's workbook. Eight read as what the profile asks for: NSF's SBIR/STTR call, an AI coding-agent evaluation contract at up to $100/hr, and six contract engineering roles in AI, automation or full-stack work. One of those had the organization wrong: the model named the poster's job title ("Director of Coders") instead of the company. The other two were misses, both commission-only sales roles. They got through a rule I was testing that keeps leads the model rejected only over location or job type; their reasons also said the work didn't fit, so I tightened the rule and added both reasons to the tests. I judged these from the workbook's title, summary and pay columns, not by reading every post.
+
+In the journalism run the count goes up at the model step because the two newsletter issues are roundups: each was split into parts and came back as a couple of dozen separate calls for pitches. Most of what the criteria dropped was onsite (20 of 24); the rest paid under $50/hr. The agency run's 12 leads were two federal funding calls (the Economic Development Administration's Build to Scale program and NSF's SBIR/STTR call) and ten HN posts the model read as contract work, one quoting up to $100/hr. Some of those are "full-time or contract" roles, which is how the posts describe themselves; worth a glance before pitching.
+
+<details><summary>Full output of the two first runs</summary>
 
 ```
+journalism.yaml
 Sources
     25  JournalismJobs.com
      1  Substack: journojobs  (19 older than lookback)
@@ -72,7 +125,6 @@ Sources
      0  Mastodon journa.host #journojobs  (3 older than lookback)
      0  Mastodon mastodon.social #callforpitches  (6 older than lookback)
      1  Mastodon mastodon.social #mediajobs  (39 older than lookback)
-
 Funnel
     29  collected
     27  after keyword/date/duplicate filter  (-2)
@@ -81,24 +133,13 @@ Funnel
     15  meet your criteria  (-24)
     14  after de-duplication  (-1)
     12  after link check  (-2)
-        links: 9 OK, 3 flagged
-```
 
-The count goes up at the model step because the two newsletter issues are roundups: each was split into parts and came back as a couple of dozen separate calls for pitches. Most of what was dropped at the criteria step was onsite (20 of 24); the rest paid under $50/hr. The run took about 7.5 minutes, nearly all of it the local model working through 22,000 input and 22,000 output tokens, and cost nothing. It also showed what a 9B local model gets wrong: one per-piece range ("$25-$400") came out as $3-50/hr, which is why estimates are marked and the original wording sits next to them.
-
-The fetched posts and the workbooks stay on my machine; only these counts are here.
-
-### A small-business run
-
-Also on 2026-12-08, `examples/agency-leads.yaml` with the same local model, for a small automation agency looking for contracts and funding:
-
-```
+agency-leads.yaml
 Sources
      4  Grants.gov - business, community and information programs  (21 older than lookback)
      2  Grants.gov - SBIR/STTR  (9 older than lookback)
     20  HN - hiring contractors
      3  HN - hiring freelancers
-
 Funnel
     29  collected
     26  after keyword/date/duplicate filter  (-3)
@@ -107,16 +148,22 @@ Funnel
     12  meet your criteria  (-4)
     12  after de-duplication
     12  after link check
-        links: 11 OK, 1 flagged
 ```
 
-It took about 4 minutes. The 12 leads were two federal funding calls (the Economic Development Administration's Build to Scale program and NSF's SBIR/STTR call for small businesses) and ten posts from the HN hiring thread that the model read as contract work, one quoting up to $100/hr. Some of those are "full-time or contract" roles, which is how the posts describe themselves; that's worth a glance before pitching. The Filtered out sheet shows why the other Grants.gov results were dropped: an AmeriCorps program and a job fair grant restricted to nonprofits, and an overseas port project. Three posts were dropped as full-time staff jobs, and a "contractor" role at USD 3,000/month came out at $17/hr against a $90 minimum.
+</details>
 
-Getting there took a few passes at the config. My first version read Federal Register notices, which turned out to be almost all paperwork (Medicare premiums, closed NIH meetings), and the model rightly rejected every one. Grants.gov's search API returns actual funding calls, but a plain "SBIR" search is mostly NIH lab research, so the example filters by category and searches the exact phrase. The profile also has to say plainly that funding the agency can apply for itself counts; without that line the model rejected every grant as "not a contract for automation work."
+### What a 9B local model gets wrong, and what the code does about it
+
+- It sometimes copies the pay ("$0.40/word") but leaves the numbers empty. The tool reads dollar amounts and the unit from the copied wording itself, so that lead is still checked against your minimum instead of slipping through as "pay not stated". If it can't read the amount, the How $/hr column says "amount not read; check the post".
+- It rejects posts on job type or location even though the prompt says not to ("Fits Python skills but is a full-time role in Belgium"). When the stated reason is only about logistics and says the skills fit, the tool keeps the lead and lets your `lead_types` and `remote_only` settings decide.
+- It labels eligibility problems ("open only to nonprofits") as "not an open opportunity" and prefixes its reasons with "Included:" or "Excluded:". Those labels are stripped and the reasons filed as "you may not be eligible".
+- It guesses hours per piece low, and once turned "$25-$400" into $3-50/hr. Estimates are marked `~` and have a floor (see below).
+
+Getting the agency config right took a few passes. My first version read Federal Register notices, which turned out to be almost all paperwork (Medicare premiums, closed NIH meetings), and the model rightly rejected every one. Grants.gov's search API returns actual funding calls, but a plain "SBIR" search is mostly NIH lab research, so the example filters by category and searches the exact phrase. The profile also has to say plainly that funding the agency can apply for itself counts; without that line the model rejected every grant as "not a contract for automation work."
 
 ### What a run costs on Claude
 
-The default model is Claude Haiku 5.5, at $0.10 per million input tokens and $0.50 per million output. The local runs above used about 22,000 in and 22,000 out (journalism) and 16,000 in and 9,000 out (agency), which works out to roughly 1 to 2 cents a run. Claude's tokenizer counts text differently from qwen's, so treat that as an estimate. A daily run comes to well under a dollar a month.
+The default model is Claude Haiku 5.5, at $0.10 per million input tokens and $0.50 per million output. The local runs above used about 22,000 in and 22,000 out (journalism) and 16,000 in and 9,000 out (agency). At those prices that's about 1.3 cents and 0.6 cents a run. Claude's tokenizer counts text differently from qwen's, so treat that as an estimate. A daily run comes to well under a dollar a month. `llm.max_items_per_run` (200 by default) caps how many new posts one run sends to the model; anything over the cap waits for the next run.
 
 ## How it works
 
@@ -136,8 +183,8 @@ flowchart LR
 3. **Extract.** Batches go to the model with a JSON schema enforced through structured outputs. The model says whether each post is a real opening, who is hiring, the most specific link, and the pay *as written*: the numbers, the currency and the unit (hour, day, month, year, word or piece). Newsletter roundups (`roundup: true`) are split into parts and the model returns one lead per opportunity in each part. If a reply is cut off at `max_tokens`, the batch is split in half and retried.
 4. **Convert pay in code.** Salaries divide by 2,080 hours, monthly pay by 173, day rates by 8. Per-word and per-piece rates use the model's estimate of hours per piece, but never faster than 100 finished words an hour or 4 hours a piece, because small models guess low (one said a 2,000-word reported feature takes 8 hours, which made $1.50/word look like $375/hr). These are marked as estimates, and anything over $250/hr is flagged. Grant awards and contract values aren't turned into hourly rates. Non-USD amounts are kept as stated and not converted.
 5. **Filter.** Pay, remote and lead-type thresholds are applied in Python, not in the prompt; the model only judges whether the kind of work fits your description. A posting the model called a contract but that quotes a yearly salary or mentions benefits, 401(k) or full-time hours, and never says contract or freelance, is relabeled full-time. A pay range passes if its top end clears your minimum. Leads with no stated pay are kept or dropped by `include_unknown_pay`.
-6. **Check links.** Dead links and links that redirect to a generic `/careers` page are dropped. Links a site blocks bots from (401/403/429), that time out or return 5xx, or that `robots.txt` disallows are kept and flagged.
-7. **Export** the workbook described above. Posts the model answered for go into a small SQLite cache so the next run skips them. A batch that failed is not cached, so it's retried next time.
+6. **Check links.** Dead links and links that redirect to a generic `/careers` page or the site's home page are dropped. Links a site blocks bots from (401/403/429), that time out or return 5xx, or that `robots.txt` disallows are kept and flagged.
+7. **Export** the workbook described above. Only after it is saved do the posts the model answered for go into a small SQLite cache, so the next run skips them. If the export fails or you stop the run during the link check, nothing is cached and the next run reads those posts again. A batch that failed is not cached either.
 
 ## Configuration
 
@@ -185,13 +232,13 @@ output:
 
 | Source type | Reads | Options |
 | --- | --- | --- |
-| `rss` | Any RSS or Atom feed | `url`, `limit`, `roundup` |
+| `rss` | Any RSS or Atom feed | `url`, `limit` (newest 100 by default), `roundup` |
 | `substack` | A Substack publication's public feed | `publication` (name or URL), `limit`, `roundup` |
 | `mastodon` | A public hashtag timeline, no account needed | `instance`, `hashtag`, `limit` |
 | `hackernews` | Top-level comments through the Algolia API | `query`, `thread: who_is_hiring` or `story_id`, `limit` |
 | `grantsgov` | Open and forecast federal funding through the public Grants.gov API | `keyword`, `categories`, `eligibility`, `agencies`, `include_forecasts`, `details`, `limit` |
 
-The `llm` block picks the backend (`provider: anthropic` or `openai`), `model`, `base_url`, `batch_size` (up to 20) and limits; `http`, `validation`, `output` and `state` cover the rest. Every source also takes `name` and `enabled`. Complete files: [`journalism.yaml`](examples/journalism.yaml), [`freelance-dev.yaml`](examples/freelance-dev.yaml), [`agency-leads.yaml`](examples/agency-leads.yaml), [`ollama.yaml`](examples/ollama.yaml).
+The `llm` block picks the backend (`provider: anthropic` or `openai`), `model`, `base_url`, `batch_size` (up to 20), `max_items_per_run` and other limits; `http`, `validation`, `output` and `state` cover the rest. Every source also takes `name` and `enabled`. Complete files: [`journalism.yaml`](examples/journalism.yaml), [`freelance-dev.yaml`](examples/freelance-dev.yaml), [`agency-leads.yaml`](examples/agency-leads.yaml), [`ollama.yaml`](examples/ollama.yaml).
 
 ## Adapting it
 
@@ -224,7 +271,7 @@ src/leadhunter/
   export.py      Excel workbook
   pipeline.py    wires the stages together
   fixtures.py    offline HTTP transport used by the demo and tests
-  demo_data/     synthetic feeds, routes and recorded model answers
+  demo_data/     synthetic feeds, routes and recorded model answers (agency/ for --agency)
 scripts/
   make_demo.sh        regenerates docs/demo.gif and the screenshots
   render_workbook.py  draws a workbook sheet as HTML for headless-browser screenshots
@@ -238,7 +285,8 @@ scripts/
 - **The model can be wrong.** It occasionally misreads who is hiring or whether a post is still open, and small local models are less careful than Claude Haiku. The confidence score, the "Why it matched" column and the Filtered out sheet help, but check before you apply.
 - **Link checks are shallow.** A 200 response means the page exists, not that the posting is still open.
 - **One request at a time per host.** Requests to the same host are serialized for politeness, so one slow host slows link checks for every lead on it. That's fine at tens to low hundreds of leads per run.
-- No scheduler is built in; run it from cron or a CI schedule if you want it daily. Paths in a config are relative to the directory you run it from.
+- No scheduler or delivery is built in. Run it from cron (example above) or a CI schedule; email or Google Sheets delivery would be added per setup. Paths in a config are relative to the directory you run it from.
+- **An interrupted run starts over.** If you stop a run partway through the model step, the answers so far aren't kept; the next run sends those posts again.
 
 ## License
 

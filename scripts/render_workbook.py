@@ -4,20 +4,23 @@ This is a docs helper, not part of the tool. It approximates how Excel draws
 the sheet: column widths, fills, fonts, wrapping, number formats and the
 sheet tabs, so a headless browser can screenshot it without Excel installed.
 
-    uv run python scripts/render_workbook.py output/demo-leads.xlsx "All leads" out.html [COLS]
-    uv run python scripts/render_workbook.py --terminal demo-output.txt "command" out.html
+    uv run python scripts/render_workbook.py sheet output/demo-leads.xlsx "All leads" out.html \
+        [--cols N] [--rows N] [--caption TEXT]
+    uv run python scripts/render_workbook.py terminal demo-output.txt "command" out.html
+    uv run python scripts/render_workbook.py yaml config.yaml out.html [--caption TEXT]
 
-COLS limits the render to the first COLS visible columns, so a screenshot can be
-narrow enough to read in a README. Hidden columns are skipped, as in Excel.
+--cols and --rows limit the render to the first N visible columns or rows, so a
+screenshot can be small enough to read in a README. Hidden columns are skipped,
+as in Excel. --caption adds a strip above the page, used for the GIF's steps.
 Each page records its rendered height in <body data-h>, which make_demo.sh reads
 (via Chrome's --dump-dom) to size the screenshot to the content.
 """
 
 from __future__ import annotations
 
+import argparse
 import html
 import re
-import sys
 from datetime import date, datetime
 from pathlib import Path
 
@@ -34,6 +37,38 @@ MEASURE = (
 FONT = "Calibri, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
 PX_PER_CHAR = 7.0
 ROW_PX = 20
+
+
+CAPTION_CSS = (
+    f".cap {{ background:#0f2540; color:#fff; padding:12px 18px; font:600 17px {FONT}; }}"
+    ".cap span { color:#9db9da; font-weight:700; margin-right:10px; }"
+)
+
+
+def _caption(text: str | None) -> str:
+    if not text:
+        return ""
+    step, _, rest = text.partition(" ")
+    if re.fullmatch(r"\d+/\d+", step):
+        return f'<div class="cap"><span>{html.escape(step)}</span>{html.escape(rest)}</div>'
+    return f'<div class="cap">{html.escape(text)}</div>'
+
+
+def _databars(ws: Worksheet) -> dict[str, tuple[float, str]]:
+    """Cell -> (fraction, color) for Excel data bars, so the screenshot shows them too."""
+    bars: dict[str, tuple[float, str]] = {}
+    for rng in ws.conditional_formatting:
+        for rule in rng.rules:
+            if rule.type != "dataBar" or rule.dataBar is None:
+                continue
+            color = _color(rule.dataBar.color) or "#9db9da"
+            coords = [c for r in ws[str(rng.sqref)] for c in (r if isinstance(r, tuple) else (r,))]
+            values = [c.value for c in coords if isinstance(c.value, int | float)]
+            top = max(values, default=0) or 1
+            for c in coords:
+                if isinstance(c.value, int | float):
+                    bars[c.coordinate] = (max(c.value, 0) / top, color)
+    return bars
 
 
 def _color(value: object) -> str | None:
@@ -63,8 +98,15 @@ def _display(cell: Cell) -> str:
     return str(value)
 
 
-def _cell_style(cell: Cell, width_px: int, overflow: bool = False) -> str:
+def _cell_style(
+    cell: Cell, width_px: int, overflow: bool = False, bar: tuple[float, str] | None = None
+) -> str:
     parts = [f"width:{width_px}px", f"max-width:{width_px}px"]
+    if bar is not None:
+        pct = round(bar[0] * 100)
+        parts.append(
+            f"background:linear-gradient(90deg,{bar[1]} 0,{bar[1]} {pct}%,transparent {pct}%)"
+        )
     if overflow:  # Excel lets unwrapped text spill into empty cells to the right
         parts.append("overflow:visible")
     fill = cell.fill
@@ -102,10 +144,15 @@ def _cell_style(cell: Cell, width_px: int, overflow: bool = False) -> str:
 
 
 def render_sheet(
-    path: Path, sheet_name: str, max_rows: int = 60, max_cols: int | None = None
+    path: Path,
+    sheet_name: str,
+    max_rows: int = 60,
+    max_cols: int | None = None,
+    caption: str | None = None,
 ) -> str:
     wb = load_workbook(path)
     ws: Worksheet = wb[sheet_name]
+    bars = _databars(ws)
     gridlines = ws.sheet_view.showGridLines is not False
     columns = []  # (column number, width in px) for visible columns
     for col in range(1, ws.max_column + 1):
@@ -132,14 +179,18 @@ def render_sheet(
             text = html.escape(_display(cell)).replace("\n", "<br>")
             right = ws.cell(row=r, column=columns[i + 1][0]).value if i + 1 < len(columns) else None
             spill = isinstance(cell.value, str) and right is None
-            style = _cell_style(cell, width - 9, overflow=spill)
+            style = _cell_style(cell, width - 9, overflow=spill, bar=bars.get(cell.coordinate))
             cells.append(f'<td style="{style}">{text}</td>')
         rows_html.append(f'<tr{rowstyle}><th class="rowhead">{r}</th>{"".join(cells)}</tr>')
 
-    tabs = "".join(
-        f'<span class="tab{" active" if name == sheet_name else ""}">{html.escape(name)}</span>'
-        for name in wb.sheetnames
-    )
+    def tab(name: str) -> str:
+        color = _color(wb[name].sheet_properties.tabColor) or "#217346"
+        active = name == sheet_name
+        style = f"border-bottom:3px solid {color}" + (";background:#fff" if active else "")
+        cls = "tab active" if active else "tab"
+        return f'<span class="{cls}" style="{style}">{html.escape(name)}</span>'
+
+    tabs = "".join(tab(name) for name in wb.sheetnames)
     grid = "#e3e3e3" if gridlines else "transparent"
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
@@ -156,10 +207,12 @@ th.rowhead {{ background:#f3f3f3; color:#555; font-weight:400; font-size:12px; w
       min-width:34px; border:1px solid #d4d4d4; vertical-align:top; padding-top:4px; }}
 .tabs {{ background:#f3f3f3; margin-top:14px;
       border-top:1px solid #d4d4d4; padding:0 0 0 44px; height:30px; white-space:nowrap; }}
-.tab {{ display:inline-block; padding:6px 16px; font-size:13px; color:#444; }}
-.tab.active {{ background:#fff; color:#217346; font-weight:700;
-      border-bottom:3px solid #217346; padding-bottom:3px; }}
+.tab {{ display:inline-block; padding:6px 16px 3px; font-size:13px; color:#444;
+      margin-right:2px; }}
+.tab.active {{ color:#1b1b1b; font-weight:700; }}
+{CAPTION_CSS}
 </style></head><body>
+{_caption(caption)}
 <div class="bar">{html.escape(path.name)}<span>{html.escape(sheet_name)}</span></div>
 <div class="wrap"><table style="width:{sum(widths) + 36}px">{"".join(rows_html)}</table></div>
 <div class="tabs">{tabs}</div>
@@ -167,7 +220,7 @@ th.rowhead {{ background:#f3f3f3; color:#555; font-weight:400; font-size:12px; w
 </body></html>"""
 
 
-def render_terminal(text: str, command: str) -> str:
+def render_terminal(text: str, command: str, caption: str | None = None) -> str:
     lines = []
     for raw in text.rstrip().splitlines():
         line = html.escape(raw)
@@ -195,22 +248,82 @@ pre {{ margin:0; padding:18px 22px; color:#d7dae0;
       font:15px/1.45 Menlo, 'SF Mono', Consolas, monospace; }}
 .p {{ color:#98c379; }} b {{ color:#ffffff; }} .ok {{ color:#98c379; }}
 .h {{ color:#61afef; font-weight:700; }} .dim {{ color:#7f848e; }}
-</style></head><body><div class="win">
+{CAPTION_CSS}
+</style></head><body>{_caption(caption)}<div class="win">
 <div class="title"><span class="dot" style="background:#e06c75"></span><span class="dot"
 style="background:#e5c07b"></span><span class="dot" style="background:#98c379"></span></div>
 <pre><span class="p">$</span> {html.escape(command)}
 {body}</pre></div>{MEASURE}</body></html>"""
 
 
-def main(argv: list[str]) -> None:
-    if argv[:1] == ["--terminal"]:
-        _, text_path, command, out = argv
-        Path(out).write_text(render_terminal(Path(text_path).read_text(), command))
-        return
-    xlsx, sheet, out, *rest = argv
-    max_cols = int(rest[0]) if rest else None
-    Path(out).write_text(render_sheet(Path(xlsx), sheet, max_cols=max_cols))
+_YAML_KEY = re.compile(r"^(\s*(?:- )?)([A-Za-z_][\w-]*)(:)(.*)$")
+
+
+def render_yaml(text: str, filename: str, caption: str | None = None) -> str:
+    """A config file as an editor would show it: comments dim, keys colored."""
+    lines = []
+    for raw in text.rstrip().splitlines():
+        code, hash_, comment = (
+            raw.partition(" #")
+            if not raw.lstrip().startswith("#")
+            else (
+                "",
+                "",
+                raw,
+            )
+        )
+        out = html.escape(code)
+        match = _YAML_KEY.match(code)
+        if match:
+            lead, key, colon, rest = match.groups()
+            out = (
+                f"{html.escape(lead)}<span class='k'>{html.escape(key)}</span>{colon}"
+                f"<span class='v'>{html.escape(rest)}</span>"
+            )
+        if comment:
+            out += f"<span class='c'>{html.escape((' #' if hash_ else '') + comment)}</span>"
+        lines.append(out)
+    return f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body {{ margin:0; background:#1e2127; }}
+.title {{ background:#2c313a; padding:9px 16px; color:#abb2bf;
+      font:13px Menlo, 'SF Mono', Consolas, monospace; }}
+pre {{ margin:0; padding:16px 22px; color:#d7dae0;
+      font:15px/1.5 Menlo, 'SF Mono', Consolas, monospace; }}
+.k {{ color:#e5c07b; }} .v {{ color:#98c379; }} .c {{ color:#7f848e; font-style:italic; }}
+{CAPTION_CSS}
+</style></head><body>{_caption(caption)}<div class="title">{html.escape(filename)}</div>
+<pre>{chr(10).join(lines)}</pre>{MEASURE}</body></html>"""
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    sub = parser.add_subparsers(dest="mode", required=True)
+    sheet = sub.add_parser("sheet")
+    sheet.add_argument("xlsx", type=Path)
+    sheet.add_argument("sheet")
+    sheet.add_argument("out", type=Path)
+    sheet.add_argument("--cols", type=int)
+    sheet.add_argument("--rows", type=int, default=60)
+    term = sub.add_parser("terminal")
+    term.add_argument("text", type=Path)
+    term.add_argument("command")
+    term.add_argument("out", type=Path)
+    yml = sub.add_parser("yaml")
+    yml.add_argument("config", type=Path)
+    yml.add_argument("out", type=Path)
+    yml.add_argument("--name", default=None, help="File name shown in the title bar.")
+    for p in (sheet, term, yml):
+        p.add_argument("--caption")
+    args = parser.parse_args(argv)
+    if args.mode == "terminal":
+        page = render_terminal(args.text.read_text(), args.command, args.caption)
+    elif args.mode == "yaml":
+        page = render_yaml(args.config.read_text(), args.name or args.config.name, args.caption)
+    else:
+        page = render_sheet(args.xlsx, args.sheet, args.rows, args.cols, args.caption)
+    args.out.write_text(page)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()
