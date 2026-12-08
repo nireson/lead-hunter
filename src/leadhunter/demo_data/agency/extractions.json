@@ -120,7 +120,7 @@
     "est_hours_per_piece": null,
     "remote": "unknown",
     "location": "Harborview",
-    "deadline": "2026-12-04",
+    "deadline": "2026-11-25",
     "posted_on": null,
     "tags": [
       "rfq",
@@ -316,5 +316,60 @@
     "summary": "Scan and index about 40,000 pages of building records and build a public search portal.",
     "url": "https://procurement.harborview.example/bids/2026-109",
     "match_reason": "A search portal build for a city; the agency could bid on it."
+  },
+  "https://procurement.harborview.example/bids/2026-121": {
+    "is_opportunity": true,
+    "work_fits": true,
+    "apply_url": null,
+    "pay_text": "Estimated budget $25,000-$30,000",
+    "pay_min": 25000,
+    "pay_max": 30000,
+    "pay_currency": "USD",
+    "pay_unit": "piece",
+    "est_words_per_piece": null,
+    "est_hours_per_piece": null,
+    "remote": "unknown",
+    "location": "Harborview",
+    "deadline": "2026-12-11",
+    "posted_on": null,
+    "tags": [
+      "itb",
+      "gis",
+      "map viewer"
+    ],
+    "confidence": 0.9,
+    "title": "ITB 2026-121: GIS map viewer for stormwater assets",
+    "organization": "City of Harborview",
+    "lead_type": "rfp",
+    "summary": "Build a web map viewer for about 6,000 stormwater assets from existing GIS layers, with search, inspection history and a public view.",
+    "url": "https://procurement.harborview.example/bids/2026-121",
+    "match_reason": "A GIS web app built on existing city data, the kind of build the agency does."
+  },
+  "https://procurement.harborview.example/bids/2026-097": {
+    "is_opportunity": true,
+    "work_fits": true,
+    "apply_url": null,
+    "pay_text": null,
+    "pay_min": null,
+    "pay_max": null,
+    "pay_currency": null,
+    "pay_unit": "unknown",
+    "est_words_per_piece": null,
+    "est_hours_per_piece": null,
+    "remote": "unknown",
+    "location": "Harborview",
+    "deadline": null,
+    "posted_on": null,
+    "tags": [
+      "itb",
+      "data integration"
+    ],
+    "confidence": 0.85,
+    "title": "ITB 2026-097: Traffic signal data integration",
+    "organization": "City of Harborview",
+    "lead_type": "rfp",
+    "summary": "Integrate signal timing data from 48 intersections into the city traffic dashboard, with a nightly import and an API.",
+    "url": "https://procurement.harborview.example/bids/2026-097",
+    "match_reason": "A data integration and API job for a city, which fits the agency."
   }
 }

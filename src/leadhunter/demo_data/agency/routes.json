@@ -30,6 +30,12 @@
  "https://funding.example.org/*": {
   "body": "<html><body>Funding notice</body></html>"
  },
+ "https://procurement.harborview.example/bids/2026-121": {
+  "file": "http/bid-2026-121.html"
+ },
+ "https://procurement.harborview.example/bids/2026-097": {
+  "file": "http/bid-2026-097.html"
+ },
  "https://procurement.harborview.example/bids/*": {
   "body": "<html><body>Bid documents</body></html>"
  },

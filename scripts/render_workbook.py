@@ -9,7 +9,8 @@ sheet tabs, so a headless browser can screenshot it without Excel installed.
     uv run python scripts/render_workbook.py terminal demo-output.txt "command" out.html
     uv run python scripts/render_workbook.py yaml config.yaml out.html [--caption TEXT]
 
---cols and --rows limit the render to the first N visible columns, and to the
+--hide leaves out columns by header and --plain drops the row numbers and
+column letters. --cols and --rows limit the render to the first N visible columns, and to the
 first N rows or a range of rows (--rows 22-34), so a
 screenshot can be small enough to read in a README. Hidden columns are skipped,
 as in Excel. --caption adds a strip above the page, used for the GIF's steps.
@@ -152,6 +153,8 @@ def render_sheet(
     rows: tuple[int, int] = (1, 60),
     max_cols: int | None = None,
     caption: str | None = None,
+    hide: tuple[str, ...] = (),
+    plain: bool = False,
 ) -> str:
     wb = load_workbook(path)
     ws: Worksheet = wb[sheet_name]
@@ -161,6 +164,8 @@ def render_sheet(
     for col in range(1, ws.max_column + 1):
         dim = ws.column_dimensions.get(get_column_letter(col))
         if dim is not None and dim.hidden:
+            continue
+        if ws.cell(row=1, column=col).value in hide:
             continue
         chars = dim.width if dim is not None and dim.width else 8.43
         columns.append((col, round(chars * PX_PER_CHAR + 5)))
@@ -181,7 +186,8 @@ def render_sheet(
     if hidden_right:
         # The sheet goes on: say so, rather than letting the image end mid-sheet.
         header += f'<th class="colhead more" style="width:{more_px}px"></th>'
-    rows_html.append(f'<tr><th class="corner" style="width:34px"></th>{header}</tr>')
+    if not plain:
+        rows_html.append(f'<tr><th class="corner" style="width:34px"></th>{header}</tr>')
     first, last = rows
     for r in range(first, min(ws.max_row, last) + 1):
         height = ws.row_dimensions[r].height
@@ -197,7 +203,8 @@ def render_sheet(
         if hidden_right:
             label = f"+{hidden_right} more columns &rarr;" if r == first else ""
             cells.append(f'<td class="more">{label}</td>')
-        rows_html.append(f'<tr{rowstyle}><th class="rowhead">{r}</th>{"".join(cells)}</tr>')
+        gutter = "" if plain else f'<th class="rowhead">{r}</th>'
+        rows_html.append(f"<tr{rowstyle}>{gutter}{''.join(cells)}</tr>")
 
     def tab(name: str) -> str:
         color = _color(wb[name].sheet_properties.tabColor) or "#217346"
@@ -207,7 +214,7 @@ def render_sheet(
         return f'<span class="{cls}" style="{style}">{html.escape(name)}</span>'
 
     tabs = "".join(tab(name) for name in wb.sheetnames)
-    table_px = sum(widths) + 36 + more_px
+    table_px = sum(widths) + (0 if plain else 36) + more_px
     grid = "#e3e3e3" if gridlines else "transparent"
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
@@ -324,6 +331,10 @@ def main(argv: list[str] | None = None) -> None:
     sheet.add_argument("sheet")
     sheet.add_argument("out", type=Path)
     sheet.add_argument("--cols", type=int)
+    sheet.add_argument("--hide", default="", help="Comma-separated column headers to leave out.")
+    sheet.add_argument(
+        "--plain", action="store_true", help="No row numbers or column letters (GIF frames)."
+    )
     sheet.add_argument(
         "--rows", default="60", help="Last row (e.g. 30) or a range of rows (e.g. 22-34)."
     )
@@ -345,7 +356,10 @@ def main(argv: list[str] | None = None) -> None:
     else:
         first, _, last = args.rows.rpartition("-")
         rows = (int(first) if first else 1, int(last))
-        page = render_sheet(args.xlsx, args.sheet, rows, args.cols, args.caption)
+        hide = tuple(h.strip() for h in args.hide.split(",") if h.strip())
+        page = render_sheet(
+            args.xlsx, args.sheet, rows, args.cols, args.caption, hide=hide, plain=args.plain
+        )
     args.out.write_text(page)
 
 

@@ -14,7 +14,7 @@
     <title>RFQ 2026-118: Website redesign and CMS migration</title>
     <link>https://procurement.harborview.example/bids/2026-118</link>
     <pubDate>Tue, 17 Nov 2026 10:00:00 GMT</pubDate>
-    <description><![CDATA[<p>Request for quotes: redesign of harborview.example and migration of about 900 pages to a new CMS, with accessibility (WCAG 2.2 AA) review. Not to exceed $35,000. Quotes due December 4, 2026.</p>]]></description>
+    <description><![CDATA[<p>Request for quotes: redesign of harborview.example and migration of about 900 pages to a new CMS, with accessibility (WCAG 2.2 AA) review. Not to exceed $35,000. Quotes due November 25, 2026.</p>]]></description>
   </item>
   <item>
     <title>Bid 2026-120: Parks janitorial services</title>
@@ -27,6 +27,16 @@
     <link>https://procurement.harborview.example/bids/2026-109</link>
     <pubDate>Mon, 02 Nov 2026 15:00:00 GMT</pubDate>
     <description><![CDATA[<p>Scan and index about 40,000 pages of building records and build a public search portal for them. Budget up to $45,000. Proposals were due November 13, 2026; posted here until the award is announced.</p>]]></description>
+  </item>
+  <item>
+    <title>ITB 2026-121: GIS map viewer for stormwater assets</title>
+    <link>https://procurement.harborview.example/bids/2026-121</link>
+    <description></description>
+  </item>
+  <item>
+    <title>ITB 2026-097: Traffic signal data integration</title>
+    <link>https://procurement.harborview.example/bids/2026-097</link>
+    <description></description>
   </item>
 </channel>
 </rss>

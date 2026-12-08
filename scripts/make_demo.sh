@@ -64,7 +64,7 @@ sources_row=$(overview_row "Sources")
 
 # README stills (no captions).
 render sheet "$journo" "All leads" "$work/journo-all.html" --cols 9
-render sheet "$agency" "All leads" "$work/agency-all.html" --cols 9
+render sheet "$agency" "All leads" "$work/agency-all.html" --cols 10
 render sheet "$agency" "Overview" "$work/agency-overview.html" --rows $((sources_row - 1))
 shot "$work/journo-all.html" "$work/journo-all.png"
 shot "$work/agency-all.html" "$work/agency-all.png"
@@ -79,18 +79,20 @@ render yaml "$work/agency.yaml" "$work/f1.html" --name agency.yaml \
   --caption "1/6 You write this: the whole setup is one short YAML file"
 render terminal "$work/terminal.txt" "lead-hunter demo --agency" "$work/f2.html" \
   --caption "2/6 Run it: collect, let the model read, filter in code, check links"
-render sheet "$agency" "All leads" "$work/f3.html" --cols 9 --rows 9 \
+render sheet "$agency" "All leads" "$work/f3.html" --cols 7 --rows 9 --plain \
+  --hide 'Min $/hr,Max $/hr' \
   --caption "3/6 You get an Excel workbook: each lead with its deadline, pay and a checked link"
-render sheet "$agency" "Overview" "$work/f4.html" --rows $((criteria_row - 1)) --cols 5 \
+render sheet "$agency" "Overview" "$work/f4.html" --rows $((criteria_row - 1)) --cols 5 --plain \
   --caption "4/6 The Overview opens first, with the top leads"
 render sheet "$agency" "Overview" "$work/f5.html" --rows "${funnel_row}-$((sources_row - 1))" \
-  --cols 4 --caption "5/6 ...then how the run narrowed things down, and what the link check means"
-render sheet "$agency" "Filtered out" "$work/f6.html" \
+  --cols 4 --plain --caption "5/6 ...then how the run narrowed things down, and what the colours mean"
+render sheet "$agency" "Filtered out" "$work/f6.html" --plain \
   --caption "6/6 Nothing disappears silently: every dropped post, with the reason"
 
 # One fixed canvas. The config and terminal frames are shot at the canvas's
 # shape, so their dark background fills it edge to edge. Sheet frames are
-# scaled to the full canvas width and centered on the sheet's grey.
+# scaled to the full canvas width and pinned to the top, so the caption bar
+# stays put from frame to frame and only the content below it changes.
 W=1000 H=600
 for i in 1 2; do
   chrome --force-device-scale-factor=2 --window-size="1180,$((1180 * H / W))" \
@@ -100,17 +102,17 @@ for i in 3 4 5 6; do shot "$work/f$i.html" "$work/f$i.png"; done
 for i in 1 2 3 4 5 6; do
   pad=0xf3f3f3; [[ $i == 1 || $i == 2 ]] && pad=0x1e2127
   ffmpeg -loglevel error -y -i "$work/f$i.png" -vf \
-    "scale=$W:$H:force_original_aspect_ratio=decrease:flags=lanczos,pad=$W:$H:(ow-iw)/2:(oh-ih)/2:color=$pad" \
+    "scale=$W:$H:force_original_aspect_ratio=decrease:flags=lanczos,pad=$W:$H:(ow-iw)/2:0:color=$pad" \
     "$work/f$i-frame.png"
 done
 
 cat > "$work/frames.txt" <<FRAMES
 file '$work/f1-frame.png'
-duration 5
+duration 4
 file '$work/f2-frame.png'
-duration 5
+duration 4
 file '$work/f3-frame.png'
-duration 6
+duration 7
 file '$work/f4-frame.png'
 duration 5
 file '$work/f5-frame.png'
