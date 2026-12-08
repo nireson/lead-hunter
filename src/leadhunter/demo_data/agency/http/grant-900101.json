@@ -1,0 +1,13 @@
+{
+ "errorcode": 0,
+ "data": {
+  "synopsis": {
+   "awardFloor": "1",
+   "awardCeiling": "50000",
+   "estimatedFundingFormatted": "2,000,000",
+   "applicantEligibilityDesc": "<p>Small for-profit businesses with fewer than 50 employees.</p>",
+   "synopsisDesc": "<p>Matching grants of up to $50,000 for small businesses adopting digital tools: e-commerce, scheduling, inventory, data dashboards and workflow automation. Funds may pay outside vendors and consultants.</p>",
+   "fundingDescLinkUrl": "https://funding.example.org/edo/digital-tools-main-street"
+  }
+ }
+}

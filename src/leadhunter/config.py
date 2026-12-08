@@ -81,6 +81,12 @@ class LLMSettings(_Strict):
         ge=1000,
         description="Roundup posts longer than this are split into parts of this size.",
     )
+    max_items_per_run: int | None = Field(
+        default=200,
+        ge=1,
+        description="Send at most this many new items to the model in one run (newest "
+        "first); the rest wait for the next run. Caps time and token spend. null = no cap.",
+    )
     max_tokens: int = Field(default=8000, ge=512)
     timeout_seconds: float = Field(default=300.0, gt=0)
 
@@ -155,7 +161,7 @@ class _SourceBase(_Strict):
 
 class _FeedOptions(_SourceBase):
     limit: int | None = Field(
-        default=None, ge=1, description="Keep only the newest N items from this feed."
+        default=100, ge=1, description="Keep only the newest N items from this feed."
     )
     roundup: bool = Field(
         default=False,

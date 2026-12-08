@@ -1,0 +1,49 @@
+{
+ "errorcode": 0,
+ "msg": "ok",
+ "data": {
+  "hitCount": 4,
+  "oppHits": [
+   {
+    "id": "900101",
+    "number": "EDO-26-DTMS",
+    "title": "Digital Tools for Main Street Businesses",
+    "agencyCode": "EX-EDO",
+    "agency": "Example State Economic Development Office",
+    "openDate": "11/15/2026",
+    "closeDate": "01/15/2027",
+    "oppStatus": "posted"
+   },
+   {
+    "id": "900102",
+    "number": "ESF-26-SBIR-AI",
+    "title": "SBIR Phase I: AI Tools for Public-Sector Data",
+    "agencyCode": "EX-ESF",
+    "agency": "Example Science Foundation",
+    "openDate": "11/11/2026",
+    "closeDate": "02/03/2027",
+    "oppStatus": "posted"
+   },
+   {
+    "id": "900103",
+    "number": "ELA-26-BB",
+    "title": "Community Library Broadband Program",
+    "agencyCode": "EX-ELA",
+    "agency": "Example Library Agency",
+    "openDate": "11/08/2026",
+    "closeDate": "01/30/2027",
+    "oppStatus": "posted"
+   },
+   {
+    "id": "900104",
+    "number": "EDO-26-EXP",
+    "title": "Export Readiness Vouchers",
+    "agencyCode": "EX-EDO",
+    "agency": "Example State Economic Development Office",
+    "openDate": "10/06/2026",
+    "closeDate": "12/01/2026",
+    "oppStatus": "posted"
+   }
+  ]
+ }
+}

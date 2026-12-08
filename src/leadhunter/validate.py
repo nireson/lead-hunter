@@ -67,6 +67,8 @@ async def _check(
     if response.status_code >= 400:
         logger.debug("Dropping %s: HTTP %s", url, response.status_code)
         return lead, f"dead link (HTTP {response.status_code})"
+    if response.history and not urlsplit(str(response.url)).path.strip("/"):
+        return lead, "link redirects to the site's home page; the posting is gone"
     if is_generic_page(str(response.url), settings.generic_paths):
         logger.debug("Dropping %s: lands on generic page %s", url, response.url)
         return lead, f"link redirects to a generic page ({response.url.path})"

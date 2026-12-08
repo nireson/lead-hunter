@@ -1,0 +1,41 @@
+# Agency demo. Same shape as examples/agency-leads.yaml, but every URL is served
+# from local fixtures (see routes.json), so it needs no network and no API key.
+# All agencies, companies, cities and postings are fictional.
+profile:
+  name: Contract work and funding for a small agency (demo)
+  description: |
+    Work a small web, data and workflow-automation agency could bid on or pitch:
+    contracts and RFPs for websites, internal tools, data pipelines, dashboards or
+    AI/LLM integrations, and companies asking for contractors.
+    Also grants a small for-profit business can apply for to build software or
+    digital tools. Not staff jobs, not funding only nonprofits or governments can get.
+
+criteria:
+  lookback_days: 30
+  exclude_keywords: ["unpaid", "equity only", "construction", "janitorial"]
+  min_hourly_rate: 90
+  include_unknown_pay: true
+  remote_only: false
+  lead_types: [contract, freelance, rfp, grant, other]
+  min_confidence: 0.6
+
+http:
+  min_delay_seconds: 0
+
+output:
+  path: output/demo-agency-leads.xlsx
+
+state:
+  path: null
+
+sources:
+  - type: grantsgov
+    name: Grants.gov - business and technology
+    categories: [business_and_commerce, science_and_technology]
+  - type: rss
+    name: City of Harborview bids and RFPs
+    url: https://procurement.harborview.example/bids.rss
+  - type: hackernews
+    name: HN - hiring contractors
+    story_id: 46100000
+    query: contractor

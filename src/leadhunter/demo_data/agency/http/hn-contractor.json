@@ -1,0 +1,60 @@
+{
+ "hits": [
+  {
+   "objectID": "46100101",
+   "author": "brightline_ops",
+   "parent_id": 46100000,
+   "created_at_i": 1794916800,
+   "story_title": "Ask HN: Who is hiring? (November 2026)",
+   "comment_text": "Brightline Logistics | Contract data engineer, 3-6 months | Remote (US) | $110-130/hr<p>We're a 40-person freight software company and need a contractor to move our reporting off nightly spreadsheets onto dbt and Postgres. 1099 or corp-to-corp. Apply: <a href=\"https://brightline-logistics.example.com/contract-data\">https://brightline-logistics.example.com/contract-data</a>"
+  },
+  {
+   "objectID": "46100102",
+   "author": "fernway",
+   "parent_id": 46100000,
+   "created_at_i": 1794830400,
+   "story_title": "Ask HN: Who is hiring? (November 2026)",
+   "comment_text": "Fernway Health | Senior Backend Engineer | Remote (US) | Full-time | $160k-$190k + equity, health, 401(k)<p>We also work with a few contractors on integrations, but this role is a full-time staff position. <a href=\"https://fernway-health.example.com/careers/backend\">https://fernway-health.example.com/careers/backend</a>"
+  },
+  {
+   "objectID": "46100103",
+   "author": "quarry_a",
+   "parent_id": 46100000,
+   "created_at_i": 1794744000,
+   "story_title": "Ask HN: Who is hiring? (November 2026)",
+   "comment_text": "Quarry Analytics | Freelance Zapier / Make automation help | Remote | $60/hr<p>Looking for a freelancer or small contractor team to clean up about 30 Zapier workflows. Email jobs@quarry-analytics.example.com"
+  },
+  {
+   "objectID": "46100104",
+   "author": "orchardledger",
+   "parent_id": 46100000,
+   "created_at_i": 1794657600,
+   "story_title": "Ask HN: Who is hiring? (November 2026)",
+   "comment_text": "Orchard Ledger | Contract: build an LLM document-intake tool | Remote | Project budget $18,000, about 6 weeks<p>Bookkeeping firm, 12 people. We want a contractor or small agency to build a tool that reads client receipts and bank statements and fills our intake forms. Details: <a href=\"https://orchard-ledger.example.com/project-intake\">https://orchard-ledger.example.com/project-intake</a>"
+  },
+  {
+   "objectID": "46100105",
+   "author": "saltmarsh",
+   "parent_id": 46100000,
+   "created_at_i": 1794484800,
+   "story_title": "Ask HN: Who is hiring? (November 2026)",
+   "comment_text": "Saltmarsh Co-op | Fractional analytics lead, about 10 hrs/week, contract | Remote<p>Grocery co-op with four stores. We need a part-time contractor to own our sales dashboards. Rate open. <a href=\"https://saltmarsh-coop.example.org/analytics\">https://saltmarsh-coop.example.org/analytics</a>"
+  },
+  {
+   "objectID": "46100106",
+   "author": "pinecrest",
+   "parent_id": 46100000,
+   "created_at_i": 1794398400,
+   "story_title": "Ask HN: Who is hiring? (November 2026)",
+   "comment_text": "Pinecrest Studio | Contract Webflow developer | Remote | $95/hr<p>Two-month contract to rebuild our marketing site. <a href=\"https://pinecrest-studio.example.com/jobs/webflow\">https://pinecrest-studio.example.com/jobs/webflow</a>"
+  },
+  {
+   "objectID": "46100107",
+   "author": "curious",
+   "parent_id": 46100101,
+   "created_at_i": 1795003200,
+   "story_title": "Ask HN: Who is hiring? (November 2026)",
+   "comment_text": "Do you hire contractors outside the US?"
+  }
+ ]
+}

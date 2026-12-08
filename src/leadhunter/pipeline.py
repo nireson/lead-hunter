@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -33,6 +34,23 @@ class RunOptions:
     seen_store: SeenStore | None = None
 
 
+class OutputError(RuntimeError):
+    """The workbook can't be written where the config or -o says."""
+
+
+def check_output_path(path: Path) -> None:
+    """Fail before any fetching or model time is spent if the workbook can't be saved."""
+    if path.suffix.lower() != ".xlsx":
+        raise OutputError(f"{path}: the workbook path must end in .xlsx")
+    parent = path.parent
+    try:
+        parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise OutputError(f"can't create the folder {parent}: {exc.strerror or exc}") from exc
+    if not os.access(parent, os.W_OK):
+        raise OutputError(f"can't write to the folder {parent}")
+
+
 @dataclass
 class RunResult:
     summary: RunSummary
@@ -52,6 +70,9 @@ async def run_pipeline(
     cutoff = now - timedelta(days=config.criteria.lookback_days)
     summary = RunSummary(started_at=now)
     rejected: list[Rejection] = []
+    path = opts.output_path or config.output.resolve(now)
+    if not opts.collect_only and extractor is not None:
+        check_output_path(path)
 
     # 1. Collect from every enabled source concurrently. The client spaces out
     #    requests to the same host, so concurrency here is polite.
@@ -80,6 +101,16 @@ async def run_pipeline(
     if opts.seen_store is not None:
         candidates = opts.seen_store.unseen(candidates)
     summary.after_seen_filter = len(candidates)
+    cap = config.llm.max_items_per_run
+    if not opts.collect_only and cap is not None and len(candidates) > cap:
+        # Newest first. The rest are not marked seen, so the next run picks them up.
+        candidates.sort(key=lambda lead: lead.published_at or now, reverse=True)
+        held = len(candidates) - cap
+        candidates = candidates[:cap]
+        summary.errors.append(
+            f"{held} older item(s) were held for the next run: this run is capped at "
+            f"llm.max_items_per_run = {cap}."
+        )
 
     if opts.collect_only or extractor is None or not candidates:
         summary.finished_at = datetime.now(UTC)
@@ -97,9 +128,6 @@ async def run_pipeline(
     summary.failed_batches = len(extractor.failures)
     summary.errors.extend(extractor.failures)
     rejected.extend(extractor.rejected)
-    if opts.seen_store is not None:
-        # Only items the model fully answered for. A failed batch is retried next run.
-        opts.seen_store.mark_seen(answered(candidates, extractor.processed))
 
     # 4. Apply the user's criteria in code.
     kept: list[Lead] = []
@@ -125,22 +153,33 @@ async def run_pipeline(
 
     # 6. Export. Written even when nothing matched, so the Overview and
     #    'Filtered out' sheets still show what the run looked at.
-    path = opts.output_path or config.output.resolve(now)
     if not opts.overwrite:
         path = unused_path(path)
     summary.finished_at = datetime.now(UTC)
-    write_workbook(
-        kept,
-        path,
-        info=RunInfo(
-            config=config,
-            summary=summary,
-            rejected=rejected if config.output.include_filtered_out else None,
-            generated=now,
-            model_label=opts.model_label,
-        ),
-    )
+    try:
+        write_workbook(
+            kept,
+            path,
+            info=RunInfo(
+                config=config,
+                summary=summary,
+                rejected=rejected if config.output.include_filtered_out else None,
+                generated=now,
+                model_label=opts.model_label,
+            ),
+        )
+    except OSError as exc:
+        raise OutputError(
+            f"couldn't write {path}: {exc.strerror or exc}. Nothing was marked as seen, "
+            "so the next run will read these posts again."
+        ) from exc
     summary.output_path = str(path)
+
+    # 7. Only now remember what the model read: if the export or the link check had
+    #    failed, the next run would otherwise skip these posts and lose the leads.
+    #    Items in a failed batch are left out so they are retried.
+    if opts.seen_store is not None:
+        opts.seen_store.mark_seen(answered(candidates, extractor.processed))
     return RunResult(summary=summary, leads=kept, raw_leads=candidates, rejected=rejected)
 
 

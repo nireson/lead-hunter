@@ -17,7 +17,7 @@ from leadhunter.config import AppConfig, ConfigError, load_config
 from leadhunter.extract import ExtractionAborted, Extractor, ReplayExtractor, make_extractor
 from leadhunter.fixtures import FixtureTransport
 from leadhunter.http import PoliteClient
-from leadhunter.pipeline import RunOptions, RunResult, run_pipeline
+from leadhunter.pipeline import OutputError, RunOptions, RunResult, run_pipeline
 from leadhunter.state import SeenStore, config_scope
 
 DEMO_NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
@@ -27,6 +27,7 @@ NOISY_LOGGERS = ("httpx", "httpcore", "asyncio", "anthropic", "hpack", "charset_
 EPILOG = """\b
 Examples:
   lead-hunter demo
+  lead-hunter demo --agency
   lead-hunter check-config examples/journalism.yaml
   lead-hunter run -c examples/journalism.yaml --collect-only
   lead-hunter run -c examples/journalism.yaml --ollama qwen3.5:9b
@@ -156,9 +157,14 @@ def run(
     "-o",
     "--output",
     type=click.Path(dir_okay=False, path_type=Path),
-    default=Path("output/demo-leads.xlsx"),
-    show_default=True,
-    help="Where to write the demo workbook (overwritten each time).",
+    default=None,
+    help="Where to write the demo workbook (overwritten each time). Default: "
+    "output/demo-leads.xlsx, or output/demo-agency-leads.xlsx with --agency.",
+)
+@click.option(
+    "--agency",
+    is_flag=True,
+    help="Small-business sample instead of journalism: grants, city RFPs and contract posts.",
 )
 @click.option(
     "--live-llm",
@@ -166,10 +172,11 @@ def run(
     help="Send the sample posts to Claude (needs ANTHROPIC_API_KEY) instead of replaying.",
 )
 @ollama_option
-def demo(output: Path, live_llm: bool, ollama_model: str | None) -> None:
+def demo(output: Path | None, agency: bool, live_llm: bool, ollama_model: str | None) -> None:
     """Run offline on bundled sample data (no key needed)."""
-    data = _demo_dir()
+    data = _demo_dir() / "agency" if agency else _demo_dir()
     config = _load(data / "config.yaml")
+    output = output or Path(config.output.path)
     transport = FixtureTransport.from_file(data / "routes.json")
     extractor: Extractor
     live = live_llm or bool(ollama_model)
@@ -204,12 +211,14 @@ def check_config(config_path: Path) -> None:
     """Validate a config file and summarize what it will do."""
     config = _load(config_path)
     enabled = len(config.enabled_sources)
-    click.echo(f"{config.profile.name}: {_plural(enabled, 'enabled source')}")
+    click.echo(click.style(config.profile.name, bold=True))
+    click.echo(_heading(f"Sources ({enabled} enabled)"))
     for source in config.sources:
         state = "" if source.enabled else "  (disabled)"
         click.echo(f"  - [{source.type}] {source.display_name}{state}")
     c = config.criteria
     rate = f"${c.min_hourly_rate:.0f}/hr" if c.min_hourly_rate is not None else "any"
+    click.echo(_heading("Settings"))
     click.echo(
         f"Minimum pay:  {rate} (no stated pay: {'kept' if c.include_unknown_pay else 'dropped'})"
     )
@@ -242,7 +251,7 @@ def _make_extractor(config: AppConfig, **kwargs: Any) -> Extractor:
 def _run_async(go: Callable[[], Coroutine[Any, Any, RunResult]]) -> RunResult:
     try:
         return asyncio.run(go())
-    except ExtractionAborted as exc:
+    except (ExtractionAborted, OutputError) as exc:
         raise click.ClickException(str(exc)) from exc
 
 

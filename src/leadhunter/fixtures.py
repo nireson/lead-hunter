@@ -12,6 +12,11 @@ responses::
 Exact URLs win over URLs without their query string, which win over the
 longest matching ``*`` prefix. Anything unmatched is a 404, which also means
 "no robots.txt" for hosts that don't define one.
+
+A route can also pick its response by the request body, for JSON APIs that
+take the id in a POST::
+
+    "https://api.example.org/fetch": {"by_body": {"\"id\": 7": {"file": "seven.json"}}}
 """
 
 from __future__ import annotations
@@ -49,6 +54,9 @@ class FixtureTransport(httpx.AsyncBaseTransport):
         url = str(request.url)
         self.requests.append(url)
         route = self._match(url)
+        if route is not None and "by_body" in route:
+            body = request.content.decode("utf-8", "replace")
+            route = next((r for key, r in route["by_body"].items() if key in body), None)
         if route is None:
             return httpx.Response(404, text="not found", request=request)
 

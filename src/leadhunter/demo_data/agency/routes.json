@@ -1,0 +1,60 @@
+{
+ "https://api.grants.gov/v1/api/search2": {
+  "file": "http/grants-search.json",
+  "content_type": "application/json"
+ },
+ "https://api.grants.gov/v1/api/fetchOpportunity": {
+  "by_body": {
+   "900101": {
+    "file": "http/grant-900101.json",
+    "content_type": "application/json"
+   },
+   "900102": {
+    "file": "http/grant-900102.json",
+    "content_type": "application/json"
+   },
+   "900103": {
+    "file": "http/grant-900103.json",
+    "content_type": "application/json"
+   }
+  }
+ },
+ "https://procurement.harborview.example/bids.rss": {
+  "file": "http/bids.rss",
+  "content_type": "application/rss+xml"
+ },
+ "https://hn.algolia.com/api/v1/search_by_date": {
+  "file": "http/hn-contractor.json",
+  "content_type": "application/json"
+ },
+ "https://funding.example.org/*": {
+  "body": "<html><body>Funding notice</body></html>"
+ },
+ "https://procurement.harborview.example/bids/*": {
+  "body": "<html><body>Bid documents</body></html>"
+ },
+ "https://procurement.harborview.example/robots.txt": {
+  "body": "User-agent: *\nDisallow: /bids/2026-118\n",
+  "content_type": "text/plain"
+ },
+ "https://brightline-logistics.example.com/*": {
+  "body": "<html><body>Contract role</body></html>"
+ },
+ "https://orchard-ledger.example.com/*": {
+  "body": "<html><body>Project</body></html>"
+ },
+ "https://saltmarsh-coop.example.org/*": {
+  "status": 403,
+  "body": "bots not welcome"
+ },
+ "https://pinecrest-studio.example.com/jobs/webflow": {
+  "status": 301,
+  "location": "https://pinecrest-studio.example.com/"
+ },
+ "https://pinecrest-studio.example.com/": {
+  "body": "<html><body>Home</body></html>"
+ },
+ "https://fernway-health.example.com/*": {
+  "body": "<html><body>Careers</body></html>"
+ }
+}

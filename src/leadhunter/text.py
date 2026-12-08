@@ -70,6 +70,12 @@ def split_text(text: str, limit: int) -> list[str]:
     return chunks
 
 
+def clean_title(text: str | None) -> str:
+    """One line, single spaces, hashtags rejoined: Mastodon HTML splits '#golang' over lines."""
+    text = re.sub(r"#\s+(?=\w)", "#", text or "")
+    return " ".join(text.split())
+
+
 def truncate(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text

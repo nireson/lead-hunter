@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from leadhunter.config import Criteria
 from leadhunter.models import NOT_NAMED, Lead, RawLead, Rejection, RemoteStatus
-from leadhunter.text import find_urls, split_text
+from leadhunter.text import clean_title, find_urls, split_text
 
 TRACKING_PARAMS = re.compile(r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid)$", re.I)
 
@@ -51,7 +51,7 @@ def prefilter(
 
 
 def _raw_rejection(lead: RawLead, stage: str, reason: str) -> Rejection:
-    title = lead.title or lead.text.split("\n", 1)[0][:80]
+    title = clean_title(lead.title or lead.text.split("\n", 1)[0][:80])
     return Rejection(stage=stage, reason=reason, title=title, source=lead.source, url=lead.url)
 
 
@@ -80,6 +80,9 @@ def dedupe_raw(leads: Iterable[RawLead], rejected: list[Rejection] | None = None
         if lead.source_type == "rss" and lead.title:
             body = _squash(lead.text.removeprefix(lead.title))[:300]
             keys.add(f"{lead.source}|{_squash(lead.title)}|{body}")
+        elif lead.source_type == "mastodon":
+            # Job bots post the same text again under a new status URL.
+            keys.add(f"{lead.source}|{lead.author or ''}|{_squash(lead.text)[:300]}")
         if keys & seen:
             if rejected is not None:
                 rejected.append(

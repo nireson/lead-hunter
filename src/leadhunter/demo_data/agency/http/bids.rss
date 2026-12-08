@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+  <title>City of Harborview - Open Bids and RFPs</title>
+  <link>https://procurement.harborview.example/</link>
+  <description>Synthetic city procurement feed for the lead-hunter demo.</description>
+  <item>
+    <title>RFP 2026-114: Permit tracking dashboard and data pipeline</title>
+    <link>https://procurement.harborview.example/bids/2026-114</link>
+    <pubDate>Mon, 16 Nov 2026 14:00:00 GMT</pubDate>
+    <description><![CDATA[<p>The City of Harborview seeks a vendor to build a public permit-tracking dashboard and the data pipeline behind it (nightly loads from the permitting system, open-data export). Estimated budget $60,000-$80,000, fixed price. Proposals due December 18, 2026. Small and local businesses encouraged to respond.</p>]]></description>
+  </item>
+  <item>
+    <title>RFQ 2026-118: Website redesign and CMS migration</title>
+    <link>https://procurement.harborview.example/bids/2026-118</link>
+    <pubDate>Tue, 17 Nov 2026 10:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Request for quotes: redesign of harborview.example and migration of about 900 pages to a new CMS, with accessibility (WCAG 2.2 AA) review. Not to exceed $35,000. Quotes due December 4, 2026.</p>]]></description>
+  </item>
+  <item>
+    <title>Bid 2026-120: Parks janitorial services</title>
+    <link>https://procurement.harborview.example/bids/2026-120</link>
+    <pubDate>Wed, 18 Nov 2026 09:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Janitorial services for eleven park restroom facilities, two-year term.</p>]]></description>
+  </item>
+</channel>
+</rss>

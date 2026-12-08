@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from leadhunter.config import Criteria, LLMSettings, Profile
 from leadhunter.models import NOT_NAMED, Lead, LeadType, PayUnit, RawLead, Rejection, RemoteStatus
-from leadhunter.text import truncate
+from leadhunter.text import clean_title, truncate
 
 logger = logging.getLogger(__name__)
 
@@ -52,19 +52,23 @@ Return results that carry the index of the input they came from:
 
 Fields:
 - is_opportunity: true for a real, currently open job, gig, contract, RFP or bid,
-  grant, fellowship, or call for pitches, wherever it is and whatever it pays.
-  Discussion posts, news, people seeking work, and ads for courses are not
-  opportunities. Location, remote status and pay never make this false.
+  grant, fellowship, or call for pitches, wherever it is, whoever may apply and whatever
+  it pays. False only for things that are not an opening at all (discussion posts, news,
+  people seeking work, ads for courses) or that say they are closed or expired.
+  Location, remote status, pay and eligibility never make this false.
 - work_fits: true if the kind of work (the field, the skills, the role) plausibly fits
   what the user is looking for. Answer as if location, remote status, pay and
   employment type did not exist: the tool filters on those itself, using the remote,
-  pay and lead_type fields. An onsite reporting job fits a reporter.
+  pay and lead_type fields. An onsite reporting job fits a reporter, and a full-time
+  Python job that needs relocation fits a Python developer. If the post limits who may
+  apply (e.g. nonprofits only) and the user can't, set this false and say so.
 - organization: the hiring organization, publication or agency, as named in the post
   or its URL. If it is not named, use "" (never a placeholder like "Unnamed").
 - url: the most specific link to this opening, chosen from source_url and extra_urls.
   Prefer a direct posting or application page over a newsletter or landing page.
 - pay_text: the pay wording copied exactly from the post, or null if none is given.
-- pay_min / pay_max: the numbers in that wording (e.g. 95000 and 120000), no math.
+- pay_min / pay_max: the numbers in that wording (e.g. 95000 and 120000; 1.5 for
+  "$1.50/word"), no math. Fill these in whenever pay_text has a number.
   Use the same number for both when one fixed amount is given. For "up to $X", set
   pay_min to null and pay_max to X; for "from $X" or "$X+", set pay_max to null.
   Null when pay is not stated.
@@ -82,7 +86,8 @@ Fields:
   for proposals, bids or quotes; grant for funding you apply for.
 - remote: remote, hybrid, onsite, or unknown.
 - dates use YYYY-MM-DD; use null when unknown.
-- match_reason: one short sentence on why the work does or does not fit.
+- match_reason: one short plain sentence on why the work does or does not fit, written
+  for the user to read (no "Included:" or "Excluded:" label).
 - confidence: 0.0-1.0 that this is a real, open opportunity. Vague social posts with no
   link: 0.5-0.7. Complete postings with a link: 0.8-1.0.
 
@@ -205,14 +210,29 @@ class Pay:
 
 def normalize_pay(item: Extraction) -> Pay:
     """Convert the amounts the model read into USD per hour, in code."""
+    text = (item.pay_text or "").strip()
+    if item.pay_unit is PayUnit.UNKNOWN and text:
+        item = item.model_copy(update={"pay_unit": guess_unit(text)})
     low, high = item.pay_min, item.pay_max
     if low is None and high is None:
-        return Pay()
+        # Small models sometimes copy "$1.50/word" but leave the numbers empty. Read
+        # them from the wording here rather than reporting the pay as not stated.
+        if not re.search(r"\d", text):
+            return Pay()
+        amounts = read_amounts(text)
+        if amounts is None:
+            return Pay(stated=True, text=text, unit=item.pay_unit, basis=UNREAD_PAY)
+        update: dict[str, Any] = {"pay_min": amounts[0], "pay_max": amounts[1]}
+        if not item.pay_currency and "$" in text:
+            update["pay_currency"] = "USD"
+        pay = normalize_pay(item.model_copy(update=update))
+        pay.basis = f"{pay.basis}; amount read from the pay wording" if pay.basis else None
+        return pay
     low = low if low is not None else high
     high = high if high is not None else low
     assert low is not None and high is not None
     low, high = min(low, high), max(low, high)
-    pay = Pay(stated=True, text=(item.pay_text or "").strip() or None, unit=item.pay_unit)
+    pay = Pay(stated=True, text=text or None, unit=item.pay_unit)
 
     currency = (item.pay_currency or "USD").upper()
     if currency not in ("USD", "US$", "$"):
@@ -243,6 +263,59 @@ def normalize_pay(item: Extraction) -> Pay:
     else:
         pay.basis = "unit unclear; not converted"
     return pay
+
+
+UNREAD_PAY = "amount not read; check the post"
+
+# "$1.50", "US$ 900", "USD 3,000", "$120k". Only dollar amounts are read; other
+# currencies are left to the model and reported as not converted.
+_AMOUNT = re.compile(r"(?:US\$|USD|\$)\s?(\d[\d,]*(?:\.\d+)?)\s?([kK]\b)?")
+_UNIT_WORDS: list[tuple[PayUnit, re.Pattern[str]]] = [
+    (PayUnit.WORD, re.compile(r"/\s?word|\b(per|a|each)\s+word\b", re.I)),
+    (PayUnit.HOUR, re.compile(r"/\s?(hr|hour|h)\b|\b(per|an|a)\s+hour\b|\bhourly\b", re.I)),
+    (PayUnit.DAY, re.compile(r"/\s?day\b|\b(per|a)\s+day\b|\bday rate\b|\bdaily\b", re.I)),
+    (PayUnit.WEEK, re.compile(r"/\s?(wk|week)\b|\b(per|a)\s+week\b|\bweekly\b", re.I)),
+    (PayUnit.MONTH, re.compile(r"/\s?(mo|month)\b|\b(per|a)\s+month\b|\bmonthly\b", re.I)),
+    (
+        PayUnit.YEAR,
+        re.compile(r"/\s?(yr|year)\b|\b(per|a)\s+year\b|\bannual(ly)?\b|\bsalary\b", re.I),
+    ),
+    (
+        PayUnit.PIECE,
+        re.compile(
+            r"\b(per|a|each|/)\s?(piece|article|story|essay|episode|post|feature|project)\b"
+            r"|\bflat (fee|rate)\b",
+            re.I,
+        ),
+    ),
+]
+
+
+def read_amounts(text: str) -> tuple[float | None, float | None] | None:
+    """Dollar amounts in a pay wording: (low, high), with None for an open end."""
+    numbers = []
+    for match in _AMOUNT.finditer(text):
+        try:
+            value = float(match.group(1).replace(",", ""))
+        except ValueError:
+            continue
+        numbers.append(value * 1000 if match.group(2) else value)
+    if not numbers:
+        return None
+    low, high = min(numbers[:2]), max(numbers[:2])
+    if re.search(r"\bup to\b|\bmax(imum)?\b|\bas much as\b", text, re.I) and len(numbers) == 1:
+        return None, high
+    if len(numbers) == 1 and re.search(r"\bfrom\b|\bat least\b|\bstarting\b|\+", text, re.I):
+        return low, None
+    return low, high
+
+
+def guess_unit(text: str) -> PayUnit:
+    """The pay unit named in a pay wording, or UNKNOWN."""
+    for unit, pattern in _UNIT_WORDS:
+        if pattern.search(text):
+            return unit
+    return PayUnit.UNKNOWN
 
 
 def _hours_per_piece(item: Extraction, words: float) -> tuple[float, str]:
@@ -302,8 +375,9 @@ def correct_lead_type(item: Extraction, raw: RawLead) -> LeadType:
 def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
     """Convert a model result into a Lead, or a Rejection saying why it isn't one."""
     first_line = raw.text.strip().split("\n", 1)[0]
-    title = item.title.strip() or raw.title or truncate(first_line, 80) or "Untitled"
-    organization = item.organization.strip()
+    title = clean_title(item.title or raw.title or truncate(first_line, 80)) or "Untitled"
+    organization = " ".join(item.organization.split())
+    title = drop_org_prefix(title, organization)
 
     def reject(reason: str) -> Rejection:
         return Rejection(
@@ -315,17 +389,23 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
             url=item.url.strip() or raw.url,
         )
 
+    reason = clean_reason(item.match_reason)
     if not item.is_opportunity:
-        return reject(f"not an open opportunity: {item.match_reason or 'no reason given'}")
-    if not item.work_fits:
-        return reject(f"not the kind of work you described: {item.match_reason or ''}".rstrip())
+        if reason and _ELIGIBILITY.search(reason):
+            # Small models put "nonprofits only" under is_opportunity; it is a fit problem.
+            return reject(f"you may not be eligible: {reason}")
+        return reject(f"not an open opportunity: {reason or 'no reason given'}")
+    if not item.work_fits and not objects_only_to_logistics(reason):
+        if reason and _ELIGIBILITY.search(reason):
+            return reject(f"you may not be eligible: {reason}")
+        return reject(f"not the kind of work you described: {reason}".rstrip(": "))
     if _PLACEHOLDER_ORG.search(organization):
         # Thin feeds (title and city only) often don't name the employer. The posting
         # link still works, so keep the lead and say so rather than inventing a name.
         organization = ""
     pay = normalize_pay(item)
     lead_type = correct_lead_type(item, raw)
-    match_reason = item.match_reason
+    match_reason = reason or None
     if lead_type is not item.lead_type:
         note = f"Listed as {lead_type.label}: the post describes a staff job."
         match_reason = f"{match_reason} {note}" if match_reason else note
@@ -355,6 +435,69 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
         source_type=raw.source_type,
         raw_fingerprint=raw.fingerprint,
     )
+
+
+_REASON_LABEL = re.compile(r"^\s*(included|excluded|include|exclude|reason|match)\s*[:\-]\s*", re.I)
+_ELIGIBILITY = re.compile(
+    r"eligib|restricted to|\bonly (open )?(to|for)\b|limited to|reserved for"
+    r"|non-?profits? only|ngos? only|\bmust be an?\b",
+    re.I,
+)
+# A rejection that only talks about these is about logistics the criteria handle in code.
+_LOGISTICS = re.compile(
+    r"full[- ]time|part[- ]time|staff (role|job|position)|permanent|on-?site|in[- ]office"
+    r"|hybrid|relocat|\bremote\b|located in|based in|\bvisa\b|time ?zone|salary|\bpay\b",
+    re.I,
+)
+_SKILLS_FIT = re.compile(
+    r"(?<!not )(?<!n't )(?<!not a )\b(fits|matches|aligns with|relevant to|suits"
+    r"|good fit|strong fit|skills? (fit|match))\b",
+    re.I,
+)
+
+
+def drop_org_prefix(title: str, organization: str) -> str:
+    """'Acme | Senior Engineer | Remote' -> 'Senior Engineer | Remote' when Acme is the org."""
+    head, sep, rest = title.partition("|")
+    squash = lambda v: re.sub(r"[^a-z0-9]+", "", v.lower())  # noqa: E731
+    if sep and rest.strip() and organization and squash(head) == squash(organization):
+        return rest.strip()
+    return title
+
+
+def clean_reason(reason: str | None) -> str:
+    """The model's reason as a plain sentence for the workbook: no prompt-style labels."""
+    text = " ".join((reason or "").split())
+    while (match := _REASON_LABEL.match(text)) is not None:
+        text = text[match.end() :]
+    return text[:1].upper() + text[1:] if text else ""
+
+
+_KIND_MISMATCH = re.compile(
+    r"\bskills?\b|\bfield\b|unrelated|not related|different (kind|type|field|area)"
+    r"|outside (the|your|this)|(does not|doesn't) match the|\bnot (a|an) [\w-]+ (role|job|position)"
+    r"|\binstead of\b|\bnot (journalism|writing|editorial|development|engineering|software)\b",
+    re.I,
+)
+
+
+# "...which does not fit the user's need for engineering work": a verdict on the work.
+_DOES_NOT_FIT = re.compile(
+    r"\b(does not|doesn't|do not|don't|is not|isn't) (fit|match|align|suit)|\bunrelated\b", re.I
+)
+
+
+def objects_only_to_logistics(reason: str) -> bool:
+    """True when the model rejected only on job type, location or pay.
+
+    The prompt says to ignore those, and the criteria apply them in code, but a 9B
+    model still writes "Fits Python skills but is a full-time role in Belgium" or
+    "requires onsite work, which may not fit remote preferences". Such leads go on
+    to the criteria, which drop them under the right heading if they should go.
+    """
+    if not _LOGISTICS.search(reason) or _DOES_NOT_FIT.search(reason):
+        return False
+    return bool(_SKILLS_FIT.search(reason)) or not _KIND_MISMATCH.search(reason)
 
 
 _PLACEHOLDER_ORG = re.compile(

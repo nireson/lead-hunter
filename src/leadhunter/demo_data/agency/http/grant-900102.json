@@ -1,0 +1,12 @@
+{
+ "errorcode": 0,
+ "data": {
+  "synopsis": {
+   "awardFloor": "0",
+   "awardCeiling": "275000",
+   "applicantEligibilityDesc": "<p>Small businesses as defined for SBIR (for-profit, under 500 employees, U.S.-owned).</p>",
+   "synopsisDesc": "<p>Phase I awards for small businesses building AI and data tools that help state and local agencies use their own records: document intake, search, dashboards.</p>",
+   "fundingDescLinkUrl": "https://funding.example.org/esf/sbir-ai-public-data"
+  }
+ }
+}

@@ -94,8 +94,14 @@ def parse_hits(
             f"Applications due: {hit.get('closeDate') or 'not stated'}",
         ]
         floor, ceiling = synopsis.get("awardFloor"), synopsis.get("awardCeiling")
-        if _amount(ceiling) or _amount(floor):
-            lines.append(f"Award range: ${_amount(floor) or '?'} to ${_amount(ceiling) or '?'}")
+        low, high = _amount(floor), _amount(ceiling)
+        if low and high:
+            lines.append(f"Award range: ${low} to ${high}")
+        elif high:
+            # Grants.gov fills a missing floor with 0 or 1; "$1 to $7,000,000" misleads.
+            lines.append(f"Award: up to ${high}")
+        elif low:
+            lines.append(f"Award: from ${low}")
         if synopsis.get("estimatedFundingFormatted"):
             lines.append(f"Total program funding: ${synopsis['estimatedFundingFormatted']}")
         if synopsis.get("applicantEligibilityDesc"):
@@ -137,4 +143,4 @@ def _amount(value: Any) -> str | None:
         number = float(text)
     except ValueError:
         return None
-    return f"{number:,.0f}" if number > 0 else None
+    return f"{number:,.0f}" if number > 1 else None  # 0 and 1 are placeholders

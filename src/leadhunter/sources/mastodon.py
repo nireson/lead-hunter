@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 from leadhunter.config import MastodonSource
 from leadhunter.http import PoliteClient
 from leadhunter.models import RawLead
-from leadhunter.text import html_links, html_to_text
+from leadhunter.text import clean_title, html_links, html_to_text, truncate
 
 
 async def collect(
@@ -40,7 +41,8 @@ def parse_statuses(
                 stats["too_old"] = stats.get("too_old", 0) + 1
             continue
         html = str(status.get("content", ""))
-        text = html_to_text(html)
+        # Mastodon wraps each hashtag in its own element, which leaves '#\ngolang'.
+        text = re.sub(r"#\s+(?=\w)", "#", html_to_text(html))
         url = status.get("url") or status.get("uri")
         if not text or not url:
             continue
@@ -55,6 +57,7 @@ def parse_statuses(
                 source_type="mastodon",
                 url=str(url),
                 text=text,
+                title=truncate(clean_title(text.split("\n", 1)[0]), 100) or None,
                 author=account.get("acct"),
                 published_at=created,
                 extra_urls=[u for u in dict.fromkeys(extra) if u != url],

@@ -1,0 +1,12 @@
+{
+ "errorcode": 0,
+ "data": {
+  "synopsis": {
+   "awardFloor": "25000",
+   "awardCeiling": "400000",
+   "applicantEligibilityDesc": "<p>Public libraries, library consortia and tribal governments only.</p>",
+   "synopsisDesc": "<p>Funds broadband upgrades and public Wi-Fi in community libraries.</p>",
+   "fundingDescLinkUrl": "https://funding.example.org/ela/library-broadband"
+  }
+ }
+}

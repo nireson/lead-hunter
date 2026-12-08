@@ -28,7 +28,11 @@ async def collect(
     response = await client.get(url)
     response.raise_for_status()
     content_type = response.headers.get("content-type", "")
-    if "html" in content_type and "<rss" not in response.text[:2000]:
+    head = response.text[:2000].lstrip().lower()
+    looks_html = head.startswith(("<!doctype html", "<html")) or (
+        "html" in content_type and "<rss" not in head
+    )
+    if looks_html:
         raise ValueError(f"{url} returned an HTML page, not an RSS/Atom feed")
     leads = parse_feed(
         response.text,
