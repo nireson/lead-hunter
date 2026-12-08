@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import calendar
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urljoin
 
 import feedparser
 
@@ -22,13 +23,22 @@ async def collect(
     limit: int | None = None,
     roundup: bool = False,
     stats: dict[str, int] | None = None,
+    warnings: list[str] | None = None,
 ) -> list[RawLead]:
     response = await client.get(url)
     response.raise_for_status()
     content_type = response.headers.get("content-type", "")
     if "html" in content_type and "<rss" not in response.text[:2000]:
         raise ValueError(f"{url} returned an HTML page, not an RSS/Atom feed")
-    leads = parse_feed(response.text, name, cutoff, stats=stats, roundup=roundup)
+    leads = parse_feed(
+        response.text,
+        name,
+        cutoff,
+        stats=stats,
+        roundup=roundup,
+        base_url=str(response.url),
+        warnings=warnings,
+    )
     leads.sort(key=lambda lead: lead.published_at or cutoff, reverse=True)
     for lead in leads:
         lead.roundup = roundup
@@ -42,17 +52,41 @@ def parse_feed(
     *,
     stats: dict[str, int] | None = None,
     roundup: bool = False,
+    base_url: str | None = None,
+    warnings: list[str] | None = None,
+    now: datetime | None = None,
 ) -> list[RawLead]:
+    """Turn feed XML into RawLeads.
+
+    Relative item links are resolved against ``base_url``. Dates more than two
+    days in the future are treated as unknown. Problems that don't stop the
+    feed from being read (malformed XML, items without a link) are appended to
+    ``warnings`` so they show up in the run's Problems list.
+    """
     feed = feedparser.parse(body)
     if feed.bozo and not feed.entries:
         raise ValueError(f"could not parse feed: {feed.bozo_exception}")
+    if feed.bozo and warnings is not None:
+        warnings.append(
+            f"{source_name}: feed is malformed ({feed.bozo_exception}); "
+            f"read {len(feed.entries)} item(s), some may be missing"
+        )
+    latest = (now or datetime.now(UTC)) + timedelta(days=2)
+    counts: dict[str, int] = {}
+
+    def count(key: str) -> None:
+        counts[key] = counts.get(key, 0) + 1
+        if stats is not None:
+            stats[key] = stats.get(key, 0) + 1
 
     leads: list[RawLead] = []
     for entry in feed.entries:
         published = entry_datetime(entry)
+        if published is not None and published > latest:
+            count("future_dated")
+            published = None
         if published is not None and published < cutoff:
-            if stats is not None:
-                stats["too_old"] = stats.get("too_old", 0) + 1
+            count("too_old")
             continue
 
         title = str(entry.get("title", "")).strip()
@@ -61,7 +95,12 @@ def parse_feed(
         body_text = html_to_text(str(body_html), keep_links=roundup)
         text = f"{title}\n\n{body_text}".strip()
         link = str(entry.get("link", "")).strip()
-        if not text or not link:
+        if link and base_url:
+            link = urljoin(base_url, link)
+        if not text:
+            continue
+        if not link:
+            count("no_link")
             continue
 
         leads.append(
@@ -76,6 +115,14 @@ def parse_feed(
                 extra_urls=[u for u in html_links(str(body_html)) if u != link],
             )
         )
+    if warnings is not None:
+        if counts.get("no_link"):
+            warnings.append(f"{source_name}: skipped {counts['no_link']} item(s) with no link")
+        if counts.get("future_dated"):
+            warnings.append(
+                f"{source_name}: {counts['future_dated']} item(s) dated in the future; "
+                "their dates were ignored"
+            )
     return leads
 
 

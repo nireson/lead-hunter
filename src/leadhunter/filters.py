@@ -67,18 +67,26 @@ def keyword_pattern(keywords: list[str]) -> re.Pattern[str] | None:
 def dedupe_raw(leads: Iterable[RawLead], rejected: list[Rejection] | None = None) -> list[RawLead]:
     """Collapse the same item seen via several feeds (e.g. sister job boards).
 
-    Feed items are also matched on their title within a source, which catches
-    boards that re-post the same job under a new URL (``.../job-name-1``).
+    Feed items are also matched on title plus the start of the body within a
+    source, which catches boards that re-post the same job under a new URL
+    (``.../job-name-1``). The body is part of the key because procurement and
+    government feeds reuse generic titles ("Request for Proposals", "Notice of
+    Closed Meeting") for documents that are not the same.
     """
     seen: set[str] = set()
     unique: list[RawLead] = []
     for lead in leads:
         keys = {normalize_url(lead.url)}
         if lead.source_type == "rss" and lead.title:
-            keys.add(f"{lead.source}|{_squash(lead.title)}")
+            body = _squash(lead.text.removeprefix(lead.title))[:300]
+            keys.add(f"{lead.source}|{_squash(lead.title)}|{body}")
         if keys & seen:
             if rejected is not None:
-                rejected.append(_raw_rejection(lead, "duplicate", "same posting seen in a feed"))
+                rejected.append(
+                    _raw_rejection(
+                        lead, "duplicate", "same post collected twice (another source or a repost)"
+                    )
+                )
             continue
         seen |= keys
         unique.append(lead)
@@ -124,7 +132,7 @@ def meets_criteria(lead: Lead, criteria: Criteria) -> tuple[bool, str]:
     if lead.confidence < criteria.min_confidence:
         return False, f"confidence {lead.confidence:.2f} < {criteria.min_confidence}"
     if criteria.lead_types and lead.lead_type not in criteria.lead_types:
-        return False, f"type {lead.lead_type} not wanted"
+        return False, f"type {lead.lead_type.label} not wanted"
     if criteria.remote_only and lead.remote in (RemoteStatus.ONSITE, RemoteStatus.HYBRID):
         return False, f"not remote ({lead.remote})"
     if criteria.min_hourly_rate is not None:
@@ -134,7 +142,8 @@ def meets_criteria(lead: Lead, criteria: Criteria) -> tuple[bool, str]:
                 return False, "pay unknown"
         elif best_rate < criteria.min_hourly_rate:
             # A range clears the bar if its top end does.
-            return False, f"pay ${best_rate:.0f}/hr < ${criteria.min_hourly_rate:.0f}/hr"
+            stated = f" (post says: {lead.pay_text})" if lead.pay_text else ""
+            return False, f"pay ${best_rate:.0f}/hr < ${criteria.min_hourly_rate:.0f}/hr{stated}"
     return True, "ok"
 
 

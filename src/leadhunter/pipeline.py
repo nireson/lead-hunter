@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 @dataclass
 class RunOptions:
     output_path: Path | None = None
+    overwrite: bool = False  # only the demo rewrites its own file; real runs never overwrite
+    model_label: str | None = None  # shown on the Overview instead of llm.model
     validate_links: bool = True
     collect_only: bool = False
     now: datetime | None = None
@@ -66,6 +68,7 @@ async def run_pipeline(
             error=result.errors[0] if result.errors else None,
         )
         summary.errors.extend(result.errors)
+        summary.errors.extend(result.warnings)
         summary.failed_sources += bool(result.errors)
     summary.raw_leads = len(raw)
 
@@ -122,7 +125,9 @@ async def run_pipeline(
 
     # 6. Export. Written even when nothing matched, so the Overview and
     #    'Filtered out' sheets still show what the run looked at.
-    path = opts.output_path or unused_path(config.output.resolve(now))
+    path = opts.output_path or config.output.resolve(now)
+    if not opts.overwrite:
+        path = unused_path(path)
     summary.finished_at = datetime.now(UTC)
     write_workbook(
         kept,
@@ -132,6 +137,7 @@ async def run_pipeline(
             summary=summary,
             rejected=rejected if config.output.include_filtered_out else None,
             generated=now,
+            model_label=opts.model_label,
         ),
     )
     summary.output_path = str(path)

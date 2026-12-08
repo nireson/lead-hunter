@@ -161,6 +161,7 @@ class SourceResult(BaseModel):
     source: str
     leads: list[RawLead] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)  # read, but something looked off
     too_old: int = 0  # items the source had that were older than lookback_days
     seconds: float = 0.0
 

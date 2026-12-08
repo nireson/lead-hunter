@@ -43,6 +43,7 @@ class Criteria(_Strict):
     exclude_keywords: list[str] = Field(default_factory=list)
     min_hourly_rate: float | None = Field(
         default=None,
+        ge=0,
         description="Minimum USD/hour. Salaries convert in code; per-piece rates are estimates.",
     )
     include_unknown_pay: bool = True
@@ -69,7 +70,8 @@ class LLMSettings(_Strict):
     reasoning_effort: str | None = Field(
         default=None,
         description="Passed through to OpenAI-compatible APIs. 'none' turns off thinking "
-        "on local reasoning models, which is much faster for extraction.",
+        "on local reasoning models, which is much faster for extraction. Defaults to 'none' "
+        "when base_url is an Ollama server (port 11434); set 'default' to send nothing.",
     )
     # Output runs to roughly 350 tokens per lead, so 20 leads stays well under max_tokens.
     batch_size: int = Field(default=10, ge=1, le=20)
@@ -263,8 +265,92 @@ class HackerNewsSource(_SourceBase):
         return f"Hacker News: {self.query}"
 
 
+# Grants.gov funding categories and applicant types, by a readable name.
+GRANT_CATEGORIES = {
+    "agriculture": "AG",
+    "arts": "AR",
+    "business_and_commerce": "BC",
+    "community_development": "CD",
+    "education": "ED",
+    "employment_and_training": "ELT",
+    "energy": "EN",
+    "environment": "ENV",
+    "health": "HL",
+    "housing": "HO",
+    "humanities": "HU",
+    "information_and_statistics": "IS",
+    "natural_resources": "NR",
+    "regional_development": "RD",
+    "science_and_technology": "ST",
+    "transportation": "T",
+    "other": "O",
+}
+GRANT_ELIGIBILITY = {
+    "small_business": "23",
+    "for_profit": "22",
+    "nonprofit": "12|13",
+    "unrestricted": "99",
+    "state_government": "00",
+    "county_government": "01",
+    "city_or_township": "02",
+    "tribal_government": "07",
+    "other": "25",
+}
+
+
+def _pick(value: list[str], names: dict[str, str], what: str) -> list[str]:
+    out = []
+    for raw in value:
+        key = raw.strip().lower().replace(" ", "_").replace("-", "_")
+        if key not in names:
+            guess = difflib.get_close_matches(key, names, n=1, cutoff=0.6)
+            hint = f" Did you mean '{guess[0]}'?" if guess else ""
+            raise ValueError(f"unknown {what} '{raw}'.{hint} Use any of: {', '.join(names)}")
+        out.append(key)
+    return out
+
+
+class GrantsGovSource(_SourceBase):
+    """Open and forecast federal funding opportunities from the public Grants.gov API."""
+
+    type: Literal["grantsgov"]
+    keyword: str = ""
+    categories: list[str] = Field(
+        default_factory=list, description="Funding categories, e.g. business_and_commerce."
+    )
+    eligibility: list[str] = Field(
+        default_factory=list, description="Who may apply, e.g. small_business, nonprofit."
+    )
+    agencies: list[str] = Field(
+        default_factory=list, description="Grants.gov agency codes, e.g. DOC-EDA, SBA."
+    )
+    include_forecasts: bool = Field(
+        default=True, description="Also return opportunities announced but not yet open."
+    )
+    details: bool = Field(
+        default=True,
+        description="Fetch each opportunity's synopsis, award range and eligibility "
+        "(one extra request each). Without it the model sees only the title and dates.",
+    )
+    limit: int = Field(default=25, ge=1, le=100)
+
+    @field_validator("categories")
+    @classmethod
+    def _check_categories(cls, value: list[str]) -> list[str]:
+        return _pick(value, GRANT_CATEGORIES, "category")
+
+    @field_validator("eligibility")
+    @classmethod
+    def _check_eligibility(cls, value: list[str]) -> list[str]:
+        return _pick(value, GRANT_ELIGIBILITY, "eligibility")
+
+    @property
+    def display_name(self) -> str:
+        return self.name or "Grants.gov" + (f": {self.keyword}" if self.keyword else "")
+
+
 SourceConfig = Annotated[
-    RSSSource | SubstackSource | MastodonSource | HackerNewsSource,
+    RSSSource | SubstackSource | MastodonSource | HackerNewsSource | GrantsGovSource,
     Field(discriminator="type"),
 ]
 
@@ -284,16 +370,21 @@ class AppConfig(_Strict):
         return [s for s in self.sources if s.enabled]
 
 
-SOURCE_TYPES = ("rss", "substack", "mastodon", "hackernews")
+SOURCE_TYPES = ("rss", "substack", "mastodon", "hackernews", "grantsgov")
 
 
 def load_config(path: Path) -> AppConfig:
     """Read and validate a YAML config. Raises ConfigError with a readable message."""
     try:
         with path.open(encoding="utf-8") as fh:
-            data = yaml.safe_load(fh) or {}
+            data = yaml.safe_load(fh)
     except yaml.YAMLError as exc:
         raise ConfigError(_yaml_message(path, exc)) from exc
+    if data is None:
+        raise ConfigError(
+            f"{path} is empty. Start from one of the files in examples/ "
+            "(it needs at least a profile and a sources list)."
+        )
     if not isinstance(data, dict):
         raise ConfigError(f"{path}: expected a mapping at the top level (profile:, sources:, ...)")
     try:
@@ -317,7 +408,7 @@ def _all_field_names() -> set[str]:
     models: list[type[BaseModel]] = [
         AppConfig, Profile, Criteria, LLMSettings, HttpSettings, ValidationSettings,
         OutputSettings, StateSettings, RSSSource, SubstackSource, MastodonSource,
-        HackerNewsSource,
+        HackerNewsSource, GrantsGovSource,
     ]  # fmt: skip
     for model in models:
         names.update(model.model_fields)
@@ -337,7 +428,8 @@ def _loc(parts: tuple[Any, ...]) -> str:
 
 
 def format_validation_error(path: Path, exc: ValidationError) -> str:
-    lines = [f"{path} has {exc.error_count()} problem(s):"]
+    count = exc.error_count()
+    lines = [f"{path} has {count} problem{'' if count == 1 else 's'}:"]
     known = _all_field_names()
     for err in exc.errors():
         loc = _loc(err["loc"])

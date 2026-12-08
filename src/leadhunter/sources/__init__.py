@@ -14,6 +14,7 @@ from datetime import datetime
 import httpx
 
 from leadhunter.config import (
+    GrantsGovSource,
     HackerNewsSource,
     MastodonSource,
     RSSSource,
@@ -22,9 +23,11 @@ from leadhunter.config import (
 )
 from leadhunter.http import HostUnreachable, PoliteClient, RobotsDisallowed
 from leadhunter.models import RawLead, SourceResult
-from leadhunter.sources import hackernews, mastodon, rss
+from leadhunter.sources import grantsgov, hackernews, mastodon, rss
 
 logger = logging.getLogger(__name__)
+
+EXPECTED_ERRORS = (RobotsDisallowed, HostUnreachable, httpx.HTTPError, ValueError)
 
 
 async def collect_from(
@@ -35,6 +38,7 @@ async def collect_from(
     started = time.monotonic()
     result = SourceResult(source=name)
     stats: dict[str, int] = {}
+    warnings: list[str] = []
     try:
         leads: list[RawLead]
         if isinstance(source, RSSSource | SubstackSource):
@@ -46,17 +50,23 @@ async def collect_from(
                 limit=source.limit,
                 roundup=source.roundup,
                 stats=stats,
+                warnings=warnings,
             )
         elif isinstance(source, MastodonSource):
             leads = await mastodon.collect(source, client, cutoff, stats=stats)
         elif isinstance(source, HackerNewsSource):
             leads = await hackernews.collect(source, client, cutoff, stats=stats)
+        elif isinstance(source, GrantsGovSource):
+            leads = await grantsgov.collect(source, client, cutoff, stats=stats)
         else:  # pragma: no cover - the config union makes this unreachable
             raise TypeError(f"Unknown source type: {type(source).__name__}")
         result.leads = leads
     except Exception as exc:  # one bad source must not sink the run
         result.errors.append(f"{name}: {describe_error(exc)}")
-        logger.debug("Source %s failed", name, exc_info=True)
+        # Expected failures are already explained in one line; keep tracebacks for bugs.
+        expected = isinstance(exc, EXPECTED_ERRORS)
+        logger.debug("Source %s failed: %s", name, describe_error(exc), exc_info=not expected)
+    result.warnings = warnings
     result.too_old = stats.get("too_old", 0)
     result.seconds = time.monotonic() - started
     noun = "item" if len(result.leads) == 1 else "items"

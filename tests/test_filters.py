@@ -13,7 +13,7 @@ from leadhunter.filters import (
     normalize_url,
     prefilter,
 )
-from leadhunter.models import LeadType, RemoteStatus
+from leadhunter.models import LeadType, RawLead, RemoteStatus
 
 CUTOFF = NOW - timedelta(days=7)
 
@@ -65,6 +65,29 @@ def test_dedupe_raw_collapses_cross_posts() -> None:
     ]
     unique = dedupe_raw(leads)
     assert [lead.source for lead in unique] == ["Board A", "Test"]
+
+
+def test_dedupe_raw_matches_reposts_by_title_but_keeps_distinct_notices() -> None:
+    def item(n: int, title: str, body: str) -> RawLead:
+        return make_raw(url=f"https://example.org/doc/{n}", title=title, text=f"{title}\n\n{body}")
+
+    leads = [
+        item(1, "Senior Editor", "Remote. $90k. Apply by Dec 1."),
+        item(2, "Senior Editor", "Remote. $90k. Apply by Dec 1."),  # same job, new URL
+        item(3, "Notice of Closed Meetings", "Study section: cancer biology, Jan 5."),
+        item(4, "Notice of Closed Meetings", "Study section: neuroscience, Jan 9."),
+    ]
+    unique = dedupe_raw(leads)
+    assert [lead.url[-1] for lead in unique] == ["1", "3", "4"]
+
+
+def test_pay_rejection_quotes_the_post() -> None:
+    criteria = Criteria(min_hourly_rate=90)
+    lead = make_lead(pay_hourly_max=17, pay_stated=True, pay_text="USD 3,000/month")
+    assert meets_criteria(lead, criteria) == (
+        False,
+        "pay $17/hr < $90/hr (post says: USD 3,000/month)",
+    )
 
 
 def test_salary_range_clears_bar_if_top_end_does() -> None:

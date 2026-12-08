@@ -182,3 +182,64 @@ async def test_robots_disallow_error_names_robots() -> None:
     async with client:
         result = await collect_from(source, client, CUTOFF)
     assert "robots.txt on https://feeds.example.org disallows" in result.errors[0]
+
+
+FEED = """<?xml version="1.0"?>
+<rss version="2.0"><channel><title>Jobs</title>
+<item><title>Relative link</title><link>/jobs/7</link><description>Remote editor</description>
+<pubDate>Wed, 18 Nov 2026 10:00:00 GMT</pubDate></item>
+<item><title>No link at all</title><description>Hiring a contract Python dev $100/hr</description>
+<pubDate>Wed, 18 Nov 2026 10:00:00 GMT</pubDate></item>
+<item><title>From the future</title><link>https://jobs.example.org/9</link>
+<description>Reporter</description><pubDate>Sun, 20 Dec 2026 10:00:00 GMT</pubDate></item>
+</channel></rss>"""
+
+
+def test_rss_resolves_relative_links_and_reports_odd_items() -> None:
+    warnings: list[str] = []
+    stats: dict[str, int] = {}
+    leads = parse_feed(
+        FEED,
+        "Jobs",
+        CUTOFF,
+        base_url="https://jobs.example.org/feed.rss",
+        warnings=warnings,
+        stats=stats,
+        now=NOW,
+    )
+    by_title = {lead.title: lead for lead in leads}
+    assert by_title["Relative link"].url == "https://jobs.example.org/jobs/7"
+    assert "No link at all" not in by_title
+    assert by_title["From the future"].published_at is None
+    assert stats == {"no_link": 1, "future_dated": 1}
+    assert warnings == [
+        "Jobs: skipped 1 item(s) with no link",
+        "Jobs: 1 item(s) dated in the future; their dates were ignored",
+    ]
+
+
+def test_malformed_feed_with_entries_is_a_warning_not_silence() -> None:
+    broken = FEED.replace("</channel></rss>", "<item><title>cut off")
+    warnings: list[str] = []
+    leads = parse_feed(broken, "Jobs", CUTOFF, warnings=warnings, now=NOW)
+    assert leads
+    assert any("feed is malformed" in w for w in warnings)
+
+
+def test_hackernews_skips_replies_inside_a_thread_and_titles_by_first_line() -> None:
+    created = int(NOW.timestamp()) - 3600
+    payload = {
+        "hits": [
+            {"objectID": "1", "parent_id": 500, "created_at_i": created,
+             "story_title": "Ask HN: Who is hiring? (November 2026)",
+             "comment_text": "Example Co | Backend contractor | Remote<p>Up to $100/hour."},
+            {"objectID": "2", "parent_id": 1, "created_at_i": created,
+             "story_title": "Ask HN: Who is hiring? (November 2026)",
+             "comment_text": "Question: do you hire outside the US?"},
+        ]
+    }  # fmt: skip
+    stats: dict[str, int] = {}
+    leads = parse_hits(payload, "HN", CUTOFF, top_level_of=500, stats=stats)
+    assert [lead.url[-1] for lead in leads] == ["1"]
+    assert leads[0].title == "Example Co | Backend contractor | Remote"
+    assert stats["replies"] == 1

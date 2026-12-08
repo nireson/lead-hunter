@@ -14,7 +14,7 @@ from typing import Any
 from leadhunter.config import HackerNewsSource
 from leadhunter.http import PoliteClient
 from leadhunter.models import RawLead
-from leadhunter.text import html_links, html_to_text
+from leadhunter.text import html_links, html_to_text, truncate
 
 API_URL = "https://hn.algolia.com/api/v1/search_by_date"
 ITEM_URL = "https://news.ycombinator.com/item?id={id}"
@@ -48,6 +48,7 @@ async def collect(
         cutoff,
         skip_job_seekers=source.skip_job_seekers,
         stats=stats,
+        top_level_of=story_id,
     )
 
 
@@ -70,9 +71,21 @@ def parse_hits(
     *,
     skip_job_seekers: bool = True,
     stats: dict[str, int] | None = None,
+    top_level_of: int | None = None,
 ) -> list[RawLead]:
+    """Turn Algolia hits into RawLeads.
+
+    With ``top_level_of`` set to a thread's story id, replies inside the thread
+    ("Do you hire outside the US?") are skipped: only top-level comments are job
+    posts. Each lead's title is the comment's first line, which in hiring threads
+    is "Company | Role | Location | ...".
+    """
     leads: list[RawLead] = []
     for hit in payload.get("hits", []):
+        if top_level_of is not None and hit.get("parent_id") not in (None, top_level_of):
+            if stats is not None:
+                stats["replies"] = stats.get("replies", 0) + 1
+            continue
         created = datetime.fromtimestamp(int(hit["created_at_i"]), tz=UTC)
         if cutoff is not None and created < cutoff:
             if stats is not None:
@@ -87,12 +100,15 @@ def parse_hits(
         text = html_to_text(html)
         if not text:
             continue
+        first_line = text.strip().split("\n", 1)[0].strip()
+        if len(first_line) < 20:  # "Acme (" followed by a link on the next line
+            first_line = " ".join(text.split())
         leads.append(
             RawLead(
                 source=source_name,
                 source_type="hackernews",
                 url=ITEM_URL.format(id=hit["objectID"]),
-                title=story_title or None,
+                title=truncate(first_line, 100) or story_title or None,
                 text=text,
                 author=hit.get("author"),
                 published_at=created,

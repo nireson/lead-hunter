@@ -18,7 +18,7 @@ from leadhunter.extract import ExtractionAborted, Extractor, ReplayExtractor, ma
 from leadhunter.fixtures import FixtureTransport
 from leadhunter.http import PoliteClient
 from leadhunter.pipeline import RunOptions, RunResult, run_pipeline
-from leadhunter.state import SeenStore
+from leadhunter.state import SeenStore, config_scope
 
 DEMO_NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 OLLAMA_URL = "http://localhost:11434/v1"
@@ -71,7 +71,7 @@ def _apply_ollama(config: AppConfig, model: str | None) -> None:
         config.llm.reasoning_effort = config.llm.reasoning_effort or "none"
 
 
-@main.command(epilog=EPILOG)
+@main.command()
 @click.option(
     "-c",
     "--config",
@@ -85,7 +85,8 @@ def _apply_ollama(config: AppConfig, model: str | None) -> None:
     "--output",
     type=click.Path(dir_okay=False, path_type=Path),
     default=None,
-    help="Workbook path. Default: output.path in the config, never overwriting a file.",
+    help="Workbook path (default: output.path in the config). If the file already "
+    "exists, -2, -3 ... is added to the name; an earlier workbook is never overwritten.",
 )
 @click.option("--no-validate", is_flag=True, help="Skip the link check.")
 @click.option("--no-state", is_flag=True, help="Ignore the seen-leads cache for this run.")
@@ -118,7 +119,7 @@ def run(
         extractor = _make_extractor(config)
     store = None
     if not no_state and config.state.path:
-        store = SeenStore(Path(config.state.path))
+        store = SeenStore(Path(config.state.path), config_scope(config))
 
     _header(config, collect_only=collect_only)
 
@@ -171,17 +172,26 @@ def demo(output: Path, live_llm: bool, ollama_model: str | None) -> None:
     config = _load(data / "config.yaml")
     transport = FixtureTransport.from_file(data / "routes.json")
     extractor: Extractor
-    if live_llm or ollama_model:
+    live = live_llm or bool(ollama_model)
+    if live:
         _apply_ollama(config, ollama_model)
         extractor = _make_extractor(config, today=DEMO_NOW.date())
     else:
         extractor = ReplayExtractor.from_file(data / "extractions.json")
-    _header(config, demo=not (live_llm or ollama_model))
+    _header(config, demo=not live)
 
     async def go() -> RunResult:
         async with PoliteClient(config.http, transport=transport) as client:
             return await run_pipeline(
-                config, client, extractor, RunOptions(output_path=output, now=DEMO_NOW)
+                config,
+                client,
+                extractor,
+                RunOptions(
+                    output_path=output,
+                    now=DEMO_NOW,
+                    overwrite=True,
+                    model_label=None if live else "sample answers, replayed (no model called)",
+                ),
             )
 
     started = time.monotonic()
@@ -207,7 +217,9 @@ def check_config(config_path: Path) -> None:
     click.echo(f"Lead types:   {', '.join(t.label for t in c.lead_types)}")
     click.echo(f"Lookback:     {c.lookback_days} days")
     click.echo(f"Model:        {config.llm.label} ({config.llm.provider})")
-    click.echo(f"Output:       {config.output.path}")
+    click.echo(f"Output:       {config.output.resolve(datetime.now(UTC))} (never overwritten)")
+    if config.state.path:
+        click.echo(f"Seen cache:   {config.state.path}")
     _require_sources(config)
     click.echo(click.style("Config OK.", fg="green"))
 
@@ -216,7 +228,7 @@ def _require_sources(config: AppConfig) -> None:
     if not config.enabled_sources:
         raise click.ClickException(
             "No enabled sources. Add at least one entry under `sources:` "
-            "(types: rss, substack, mastodon, hackernews)."
+            "(types: rss, substack, mastodon, hackernews, grantsgov)."
         )
 
 
@@ -252,16 +264,29 @@ def _header(config: AppConfig, *, collect_only: bool = False, demo: bool = False
     if collect_only:
         parts.append("collect only, no LLM")
     elif demo:
-        parts.append("recorded model answers")
+        parts.append("sample model answers, replayed")
     else:
         parts.append(config.llm.label)
     click.echo(click.style(" | ".join(parts), bold=True))
 
 
+def _heading(text: str) -> str:
+    return "\n" + click.style(text, bold=True, fg="blue")
+
+
+def _duration(seconds: float) -> str:
+    if seconds < 1:
+        return "under a second"
+    if seconds < 90:
+        return f"{seconds:.0f}s"
+    minutes, rest = divmod(round(seconds), 60)
+    return f"{minutes}m {rest:02d}s"
+
+
 def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0.0) -> None:
     s = result.summary
     dim = {"dim": True}
-    click.echo("\nSources")
+    click.echo(_heading("Sources"))
     for name, stats in s.source_stats.items():
         note = ""
         if stats.error:
@@ -270,7 +295,7 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
             note = click.style(f"  ({stats.too_old} older than lookback)", **dim)
         click.echo(f"  {stats.leads:>4}  {name}{note}")
 
-    click.echo("\nFunnel")
+    click.echo(_heading("Funnel"))
     rows = [
         ("collected", s.raw_leads),
         ("after keyword/date/duplicate filter", s.after_prefilter),
@@ -308,12 +333,12 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
     if collect_only:
         for lead in result.raw_leads:
             click.echo(f"  - {lead.title or lead.text[:60]!r}  {lead.url}")
-        click.echo(f"Collected {_plural(len(result.raw_leads), 'item')} in {seconds:.1f}s.")
+        click.echo(f"Collected {_plural(len(result.raw_leads), 'item')} in {_duration(seconds)}.")
     elif s.output_path:
         dropped = len(result.rejected)
         click.echo(
             f"{_plural(len(result.leads), 'lead')} kept, {dropped} filtered out "
-            f"(see the 'Filtered out' sheet). {seconds:.1f}s."
+            f"(see the 'Filtered out' sheet). Took {_duration(seconds)}."
         )
         click.echo(click.style(f"Wrote {s.output_path}", fg="green", bold=True))
     else:

@@ -14,7 +14,7 @@ from leadhunter.fixtures import FixtureTransport
 from leadhunter.http import PoliteClient
 from leadhunter.models import LinkStatus, RawLead
 from leadhunter.pipeline import RunOptions, run_pipeline, unused_path
-from leadhunter.state import SeenStore
+from leadhunter.state import SeenStore, config_scope
 
 
 async def run_demo(tmp_path: Path, **options: object):
@@ -80,6 +80,27 @@ async def test_seen_store_skips_leads_on_second_run(tmp_path: Path) -> None:
     assert second.leads == []
 
 
+async def test_configs_sharing_a_source_each_read_every_post(tmp_path: Path) -> None:
+    config = load_config(DEMO_DIR / "config.yaml")
+    other = config.model_copy(deep=True)
+    other.profile.description = "Contract work for a small agency."
+    path = tmp_path / "state.sqlite3"
+    assert config_scope(config) != config_scope(other)
+    assert config_scope(config) == config_scope(load_config(DEMO_DIR / "config.yaml"))
+
+    first = SeenStore(path, config_scope(config))
+    try:
+        await run_demo(tmp_path, seen_store=first)
+    finally:
+        first.close()
+    second = SeenStore(path, config_scope(other))
+    try:
+        result, _ = await run_demo(tmp_path, seen_store=second)
+    finally:
+        second.close()
+    assert result.summary.after_seen_filter == 12
+
+
 async def test_collect_only_skips_llm_and_export(tmp_path: Path) -> None:
     result, _ = await run_demo(tmp_path, collect_only=True)
     assert result.summary.extracted == 0
@@ -136,3 +157,12 @@ async def test_workbook_has_overview_first_and_filtered_out_sheet(tmp_path: Path
     assert "Collected from sources" in overview
     filtered = list(wb["Filtered out"].iter_rows(min_row=2, values_only=True))
     assert len(filtered) == len(result.rejected) == 9
+
+
+async def test_explicit_output_path_is_never_overwritten(tmp_path: Path) -> None:
+    first, _ = await run_demo(tmp_path)
+    second, _ = await run_demo(tmp_path)
+    assert Path(first.summary.output_path or "").name == "leads.xlsx"
+    assert Path(second.summary.output_path or "").name == "leads-2.xlsx"
+    replaced, _ = await run_demo(tmp_path, overwrite=True)  # the demo command's behavior
+    assert Path(replaced.summary.output_path or "").name == "leads.xlsx"

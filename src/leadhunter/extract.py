@@ -65,7 +65,9 @@ Fields:
   Prefer a direct posting or application page over a newsletter or landing page.
 - pay_text: the pay wording copied exactly from the post, or null if none is given.
 - pay_min / pay_max: the numbers in that wording (e.g. 95000 and 120000), no math.
-  Use the same number for both when one amount is given. Null when pay is not stated.
+  Use the same number for both when one fixed amount is given. For "up to $X", set
+  pay_min to null and pay_max to X; for "from $X" or "$X+", set pay_max to null.
+  Null when pay is not stated.
 - pay_currency: ISO code such as USD, EUR, GBP; null when pay is not stated.
 - pay_unit: what the amount is per: hour, day, week, month, year, word, piece (an
   article, episode, project or other deliverable), or unknown.
@@ -74,6 +76,10 @@ Fields:
 - est_hours_per_piece: for per-word or per-piece pay, your estimate of the hours a
   professional would spend on one piece, including reporting. Always fill this in when
   pay_unit is word or piece (e.g. 8 for a 1,200-word reported article). Otherwise null.
+- lead_type: fulltime or parttime for a staff job (salary, benefits, 401(k), equity,
+  "full-time"); contract or freelance only for a fixed-term or project engagement with
+  an outside person or firm that the post itself describes that way; rfp for a request
+  for proposals, bids or quotes; grant for funding you apply for.
 - remote: remote, hybrid, onsite, or unknown.
 - dates use YYYY-MM-DD; use null when unknown.
 - match_reason: one short sentence on why the work does or does not fit.
@@ -102,10 +108,15 @@ _BASIS = {
     PayUnit.YEAR: "salary / 2,080 h",
 }
 DEFAULT_WORDS_PER_PIECE = 1000
-# Fallbacks when the model gives no hour estimate: about 125 finished words per hour
-# of reporting and writing, and a working day for a piece of unknown length.
-DEFAULT_WORDS_PER_HOUR = 125
+# Per-word and per-piece pay needs an hours-per-piece figure. The model's guess is used
+# only if it is at least this slow: about 100 finished words per hour of reporting and
+# writing, and never less than 4 hours for a piece. Small local models sometimes say a
+# 2,000-word feature takes 8 hours, which would turn $1.50/word into $375/hr.
+WORDS_PER_HOUR = 100
+MIN_HOURS_PER_PIECE = 4.0
 DEFAULT_HOURS_PER_PIECE = 8.0
+# Estimates above this are flagged in the "How $/hr was figured" column.
+OUTLIER_HOURLY = 250.0
 
 
 def _nullable(schema: dict[str, Any]) -> dict[str, Any]:
@@ -209,21 +220,17 @@ def normalize_pay(item: Extraction) -> Pay:
         return pay
 
     unit = item.pay_unit
+    if item.lead_type in (LeadType.GRANT, LeadType.RFP) and unit not in HOURS_PER_UNIT:
+        # A $150,000 award or contract value is not a rate for one piece of work.
+        pay.basis = "award or contract value; no hourly rate"
+        return pay
     if unit in HOURS_PER_UNIT:
         hours = HOURS_PER_UNIT[unit]
         pay.hourly_min, pay.hourly_max = low / hours, high / hours
         pay.basis = _BASIS[unit]
     elif unit in (PayUnit.WORD, PayUnit.PIECE):
         words = item.est_words_per_piece or DEFAULT_WORDS_PER_PIECE
-        hours = item.est_hours_per_piece
-        source = "estimate"
-        if not hours or hours <= 0:
-            source = "default estimate"
-            hours = (
-                max(2.0, round(words / DEFAULT_WORDS_PER_HOUR))
-                if unit is PayUnit.WORD or item.est_words_per_piece
-                else DEFAULT_HOURS_PER_PIECE
-            )
+        hours, source = _hours_per_piece(item, words)
         if unit is PayUnit.WORD:
             pay.hourly_min, pay.hourly_max = low * words / hours, high * words / hours
             pay.basis = f"per word x ~{words:,.0f} words / ~{hours:g} h ({source})"
@@ -231,9 +238,65 @@ def normalize_pay(item: Extraction) -> Pay:
             pay.hourly_min, pay.hourly_max = low / hours, high / hours
             pay.basis = f"per piece / ~{hours:g} h ({source})"
         pay.estimated = True
+        if pay.hourly_max is not None and pay.hourly_max > OUTLIER_HOURLY:
+            pay.basis += "; unusually high, check the post"
     else:
         pay.basis = "unit unclear; not converted"
     return pay
+
+
+def _hours_per_piece(item: Extraction, words: float) -> tuple[float, str]:
+    """Hours one piece takes: the model's estimate, but never faster than the floor."""
+    knows_length = item.pay_unit is PayUnit.WORD or bool(item.est_words_per_piece)
+    if knows_length:
+        floor = max(MIN_HOURS_PER_PIECE, round(words / WORDS_PER_HOUR))
+        floor_note = f"at least {WORDS_PER_HOUR} words/h"
+    else:
+        floor = MIN_HOURS_PER_PIECE
+        floor_note = f"at least {MIN_HOURS_PER_PIECE:g} h"
+    guess = item.est_hours_per_piece
+    if not guess or guess <= 0:
+        return (floor if knows_length else DEFAULT_HOURS_PER_PIECE), "default estimate"
+    if guess < floor:
+        return floor, f"estimate raised to {floor_note}"
+    return round(guess, 1), "estimate"
+
+
+# A post that talks about salary or benefits is a staff job, whatever the model called it.
+_STAFF_SIGNS = re.compile(
+    r"401\(?k\)?|\bfull[- ]time\b|\bbenefits\b|\bequity\b|\bstock options\b|\bpaid time off\b"
+    r"|\bhealth (insurance|care|coverage)\b|\bsalary\b",
+    re.I,
+)
+_CONTRACT_SIGNS = re.compile(
+    r"\bcontract(s|or|ors|ing)?\b|\bfreelanc\w*|\b1099\b|\bfixed[- ]term\b"
+    r"|\bproject[- ]based\b|\bconsult(ant|ing)\b|\bper project\b|\bc2c\b",
+    re.I,
+)
+
+
+def correct_lead_type(item: Extraction, raw: RawLead) -> LeadType:
+    """Catch staff jobs labeled contract or freelance.
+
+    Small models often call any developer posting "contract". The header (title,
+    pay wording, and the post's first line, which on HN hiring threads reads
+    "Company | Role | Location | Full-time") decides first: a yearly salary or
+    staff wording there makes it full-time unless the header itself says contract
+    or freelance. Otherwise the whole body is checked the same way. Body text
+    alone can't confirm a contract, because a search for "contractor" returns
+    posts that only mention contractors in passing.
+    """
+    if item.lead_type not in (LeadType.CONTRACT, LeadType.FREELANCE):
+        return item.lead_type
+    first_line = "" if raw.roundup else raw.text.strip().split("\n", 1)[0]
+    header = f"{item.title}\n{item.pay_text or ''}\n{first_line}"
+    if _CONTRACT_SIGNS.search(header):
+        return item.lead_type
+    if item.pay_unit is PayUnit.YEAR or _STAFF_SIGNS.search(header):
+        return LeadType.FULLTIME
+    if not raw.roundup and _STAFF_SIGNS.search(raw.text) and not _CONTRACT_SIGNS.search(raw.text):
+        return LeadType.FULLTIME
+    return item.lead_type
 
 
 def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
@@ -261,10 +324,15 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
         # link still works, so keep the lead and say so rather than inventing a name.
         organization = ""
     pay = normalize_pay(item)
+    lead_type = correct_lead_type(item, raw)
+    match_reason = item.match_reason
+    if lead_type is not item.lead_type:
+        note = f"Listed as {lead_type.label}: the post describes a staff job."
+        match_reason = f"{match_reason} {note}" if match_reason else note
     return Lead(
         title=title,
         organization=organization or NOT_NAMED,
-        lead_type=item.lead_type,
+        lead_type=lead_type,
         summary=item.summary.strip(),
         url=_absolute(item.url) or raw.url,
         apply_url=_absolute(item.apply_url),
@@ -281,7 +349,7 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
         posted_on=_parse_date(item.posted_on)
         or (raw.published_at.date() if raw.published_at else None),
         tags=[t.strip().lower() for t in item.tags if t.strip()],
-        match_reason=item.match_reason,
+        match_reason=match_reason,
         confidence=max(0.0, min(1.0, item.confidence)),
         source=raw.source,
         source_type=raw.source_type,
@@ -427,7 +495,7 @@ class LLMExtractor:
             )
         return out
 
-    async def _run_batch(self, batch: list[RawLead]) -> list[Lead]:
+    async def _run_batch(self, batch: list[RawLead], *, retried: bool = False) -> list[Lead]:
         reply = await self._call(self.build_user_message(batch))
         if reply.truncated and len(batch) > 1:
             # Output ran past max_tokens: split the batch and try each half.
@@ -445,7 +513,11 @@ class LLMExtractor:
                 self.processed.extend(batch)
                 self.rejected.extend(parsed.rejected)
                 return parsed.leads
-            problem = "the model returned invalid JSON"
+            if not retried:
+                # Small local models occasionally emit broken JSON; one retry usually fixes it.
+                logger.info("Batch of %d returned invalid JSON; retrying once", len(batch))
+                return await self._run_batch(batch, retried=True)
+            problem = "the model returned invalid JSON twice"
         message = (
             f"LLM batch of {len(batch)} item(s) failed: {problem}. They will be retried next run."
         )
@@ -503,9 +575,11 @@ class ClaudeExtractor(LLMExtractor):
             key = os.environ.get(env, "").strip()
             if not key:
                 raise ExtractionAborted(
-                    f"{env} is not set. Copy .env.example to .env, add your key and run with "
-                    "`uv run --env-file .env ...`. Or use a local model (see "
-                    "examples/ollama.yaml), or try --collect-only to skip the LLM."
+                    f"{env} is not set. Any one of these works:\n"
+                    "  - Claude: copy .env.example to .env, add your key, and run with\n"
+                    "    `uv run --env-file .env lead-hunter ...`\n"
+                    "  - A local model: add `--ollama qwen3.5:9b` (see examples/ollama.yaml)\n"
+                    "  - No model: add `--collect-only` to see what the sources return"
                 )
             client = AsyncAnthropic(api_key=key)
         self.client = client
@@ -593,8 +667,13 @@ class OpenAICompatExtractor(LLMExtractor):
                 "json_schema": {"name": "leads", "strict": True, "schema": OUTPUT_SCHEMA},
             },
         }
-        if self.settings.reasoning_effort:
-            body["reasoning_effort"] = self.settings.reasoning_effort
+        effort = self.settings.reasoning_effort
+        if effort is None and ":11434" in self.base_url:
+            # Ollama's port. Thinking models (qwen3.5 and friends) spend minutes reasoning
+            # before answering unless told not to; extraction doesn't need it.
+            effort = "none"
+        if effort and effort != "default":
+            body["reasoning_effort"] = effort
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         url = f"{self.base_url}/chat/completions"
         try:

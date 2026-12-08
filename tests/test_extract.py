@@ -196,8 +196,85 @@ def test_pay_is_converted_in_code(
 def test_per_piece_pay_without_hours_uses_labeled_default() -> None:
     item = Extraction(is_opportunity=True, pay_min=1.5, pay_max=1.5, pay_unit="word")
     pay = normalize_pay(item)
-    assert pay.estimated and pay.hourly_min == 1.5 * 1000 / 8
+    assert pay.estimated and pay.hourly_min == 1.5 * 1000 / 10  # 1,000 words at 100 words/h
     assert pay.basis is not None and "default estimate" in pay.basis
+
+
+def test_model_hour_guess_cannot_make_per_word_pay_implausibly_fast() -> None:
+    # qwen3.5:9b said a 2,000-word reported feature takes 8 hours: $375/hr.
+    item = Extraction(
+        is_opportunity=True,
+        pay_min=1.5,
+        pay_max=1.5,
+        pay_unit="word",
+        est_words_per_piece=2000,
+        est_hours_per_piece=8,
+    )
+    pay = normalize_pay(item)
+    assert pay.hourly_max == 150.0  # 2,000 words / 100 words per hour = 20 h
+    assert pay.basis == "per word x ~2,000 words / ~20 h (estimate raised to at least 100 words/h)"
+
+
+def test_per_piece_pay_has_a_floor_and_flags_outliers() -> None:
+    item = Extraction(
+        is_opportunity=True, pay_min=2000, pay_max=2000, pay_unit="piece", est_hours_per_piece=2
+    )
+    pay = normalize_pay(item)
+    assert pay.hourly_max == 500.0  # 4 h floor
+    assert pay.basis is not None
+    assert "at least 4 h" in pay.basis and "unusually high" in pay.basis
+
+
+def test_model_hours_above_the_floor_are_kept() -> None:
+    item = Extraction(
+        is_opportunity=True,
+        pay_min=0.4,
+        pay_max=0.4,
+        pay_unit="word",
+        est_words_per_piece=1000,
+        est_hours_per_piece=12,
+    )
+    pay = normalize_pay(item)
+    assert round(pay.hourly_max or 0, 2) == 33.33
+    assert pay.basis is not None and pay.basis.endswith("(estimate)")
+
+
+@pytest.mark.parametrize(
+    ("text", "unit", "expected"),
+    [
+        # The live agency run: a salaried role the model called a contract.
+        ("Via Agentic | AI Engineer (Forward Deployed) | Hybrid NYC | $120k-$190k + health, "
+         "401(k)", "year", LeadType.FULLTIME),
+        ("Senior Full Stack Engineer | Remote | Full-time", "unknown", LeadType.FULLTIME),
+        ("Hiring a contract Python dev, 3 months, $100/hr", "hour", LeadType.CONTRACT),
+        ("Full-time or contract, $150k or $90/hr", "year", LeadType.CONTRACT),
+        ("Need help building a Zapier workflow", "unknown", LeadType.CONTRACT),
+        # The search term put "contractor" in the body; the header says full-time.
+        ("Intrinio | Senior Full Stack Engineer | Remote | Full-time\nWe also work with "
+         "contractors.", "unknown", LeadType.FULLTIME),
+    ],
+)  # fmt: skip
+def test_staff_jobs_labeled_contract_are_corrected(
+    text: str, unit: str, expected: LeadType
+) -> None:
+    item = Extraction(
+        is_opportunity=True, title="Engineer", organization="Org", lead_type="contract",
+        pay_unit=unit, pay_min=100 if unit != "unknown" else None,
+    )  # fmt: skip
+    lead = extraction_to_lead(item, make_raw(text=text))
+    assert isinstance(lead, Lead)
+    assert lead.lead_type is expected
+    if expected is LeadType.FULLTIME:
+        assert lead.match_reason is not None and "staff job" in lead.match_reason
+
+
+def test_grant_award_is_not_turned_into_an_hourly_rate() -> None:
+    item = Extraction(
+        is_opportunity=True, lead_type="grant", pay_min=25000, pay_max=150000, pay_unit="piece"
+    )
+    pay = normalize_pay(item)
+    assert pay.stated and pay.hourly_max is None
+    assert pay.basis == "award or contract value; no hourly rate"
 
 
 def test_pay_in_other_currency_is_not_converted() -> None:
@@ -383,3 +460,29 @@ def test_relative_urls_fall_back_to_source() -> None:
     lead = extraction_to_lead(item, make_raw())
     assert isinstance(lead, Lead)
     assert lead.best_url == make_raw().url
+
+
+async def test_invalid_json_is_retried_once_before_the_batch_fails() -> None:
+    import httpx
+
+    replies = ["{not json", RECORDED]
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(200, json=_openai_reply(replies[len(calls) - 1]))
+
+    settings = LLMSettings(provider="openai", model="m", base_url="http://localhost:1/v1")
+    extractor = OpenAICompatExtractor(settings, Profile(), transport=httpx.MockTransport(handler))
+    leads = await extractor.extract(hn_leads())
+    assert len(calls) == 2
+    assert [lead.organization for lead in leads] == ["Example Logistics"]
+    assert extractor.failures == []
+
+    always_bad = OpenAICompatExtractor(
+        settings,
+        Profile(),
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, json=_openai_reply("{"))),
+    )
+    assert await always_bad.extract(hn_leads()) == []
+    assert len(always_bad.failures) == 1 and "invalid JSON twice" in always_bad.failures[0]
