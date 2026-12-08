@@ -4,8 +4,9 @@
 # Needs: uv, ffmpeg, and Google Chrome or Chromium (set CHROME=/path/to/chrome).
 # Everything shown comes from the bundled synthetic fixtures; nothing is fetched.
 #
-# Screenshots are taken at 2x and sized to their content, then scaled down, so
-# the text stays readable when GitHub shrinks them to the README column.
+# Screenshots are taken at 2x and sized to the sheet (width and height), then
+# scaled down, so the text stays readable when GitHub shrinks them to the
+# README column and no image carries a band of empty space.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -33,12 +34,14 @@ sed -e '1,/^profile:/{/^profile:/!d;}' -e '/^http:/,/^sources:/{/^sources:/!d;}'
 render() { uv run python scripts/render_workbook.py "$@"; }
 chrome() { "$CHROME" --headless=new --disable-gpu --hide-scrollbars "$@" 2>/dev/null; }
 
-shot() {  # shot <html> <png> <width>: screenshot at 2x, as tall as the content
-  local height
-  height="$(chrome --window-size="$3,4000" --dump-dom "file://$1" \
-    | sed -n 's/.*data-h="\([0-9]*\)".*/\1/p' | head -1)"
+shot() {  # shot <html> <png>: screenshot at 2x, sized to the sheet's width and height
+  local dom height width
+  dom="$(chrome --window-size=2400,4000 --dump-dom "file://$1")"
+  height="$(sed -n 's/.*data-h="\([0-9]*\)".*/\1/p' <<<"$dom" | head -1)"
+  width="$(sed -n 's/.*data-w="\([0-9]*\)".*/\1/p' <<<"$dom" | head -1)"
   height=$(( ${height:-900} + 40 ))  # fonts can settle a little taller than measured
-  chrome --force-device-scale-factor=2 --window-size="$3,$height" \
+  width=$(( ${width:-1180} > 0 ? ${width:-1180} : 1180 ))
+  chrome --force-device-scale-factor=2 --window-size="$width,$height" \
     --screenshot="$2" "file://$1" >/dev/null
 }
 
@@ -46,38 +49,58 @@ downscale() {  # downscale <in> <out> <width>
   ffmpeg -loglevel error -y -i "$1" -vf "scale=$3:-2:flags=lanczos" "$2"
 }
 
+# Row numbers of Overview sections, so the frames follow the sheet if it changes.
+overview_row() {  # overview_row <label>: the row whose column A is <label>
+  uv run python -c "
+import sys
+from openpyxl import load_workbook
+ws = load_workbook(sys.argv[1])['Overview']
+print(next(r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == sys.argv[2]))
+" "$agency" "$1"
+}
+criteria_row=$(overview_row "Criteria")
+funnel_row=$(overview_row "Funnel")
+sources_row=$(overview_row "Sources")
+
 # README stills (no captions).
-render sheet "$journo" "All leads" "$work/journo-all.html" --cols 8
-render sheet "$agency" "All leads" "$work/agency-all.html" --cols 8
-render sheet "$agency" "Overview" "$work/agency-overview.html" --rows 30
-shot "$work/journo-all.html" "$work/journo-all.png" 1180
-shot "$work/agency-all.html" "$work/agency-all.png" 1180
-shot "$work/agency-overview.html" "$work/agency-overview.png" 1180
+render sheet "$journo" "All leads" "$work/journo-all.html" --cols 9
+render sheet "$agency" "All leads" "$work/agency-all.html" --cols 9
+render sheet "$agency" "Overview" "$work/agency-overview.html" --rows $((sources_row - 1))
+shot "$work/journo-all.html" "$work/journo-all.png"
+shot "$work/agency-all.html" "$work/agency-all.png"
+shot "$work/agency-overview.html" "$work/agency-overview.png"
 mkdir -p docs
 downscale "$work/journo-all.png" docs/workbook.png 1600
 downscale "$work/agency-all.png" docs/agency-workbook.png 1600
 downscale "$work/agency-overview.png" docs/overview.png 1600
 
-# GIF frames: the agency demo told as five captioned steps.
+# GIF frames: the agency demo told as six captioned steps.
 render yaml "$work/agency.yaml" "$work/f1.html" --name agency.yaml \
-  --caption "1/5 You write this: the whole setup is one short YAML file"
+  --caption "1/6 You write this: the whole setup is one short YAML file"
 render terminal "$work/terminal.txt" "lead-hunter demo --agency" "$work/f2.html" \
-  --caption "2/5 Run it: collect, let the model read, filter in code, check links"
-render sheet "$agency" "All leads" "$work/f3.html" --cols 8 --rows 9 \
-  --caption "3/5 You get an Excel workbook: every lead with pay, deadline and a checked link"
-render sheet "$agency" "Overview" "$work/f4.html" --rows 30 \
-  --caption "4/5 The Overview opens first: top leads, then how the run narrowed things down"
-render sheet "$agency" "Filtered out" "$work/f5.html" \
-  --caption "5/5 Nothing disappears silently: every dropped post, with the reason"
-for i in 1 2 3 4 5; do shot "$work/f$i.html" "$work/f$i.png" 1180; done
+  --caption "2/6 Run it: collect, let the model read, filter in code, check links"
+render sheet "$agency" "All leads" "$work/f3.html" --cols 9 --rows 9 \
+  --caption "3/6 You get an Excel workbook: each lead with its deadline, pay and a checked link"
+render sheet "$agency" "Overview" "$work/f4.html" --rows $((criteria_row - 1)) --cols 5 \
+  --caption "4/6 The Overview opens first, with the top leads"
+render sheet "$agency" "Overview" "$work/f5.html" --rows "${funnel_row}-$((sources_row - 1))" \
+  --cols 4 --caption "5/6 ...then how the run narrowed things down, and what the link check means"
+render sheet "$agency" "Filtered out" "$work/f6.html" \
+  --caption "6/6 Nothing disappears silently: every dropped post, with the reason"
 
-# One fixed canvas: each frame is scaled to fit inside it and padded in its
-# own background color, so no frame is mostly empty space.
-W=1000 H=620
-for i in 1 2 3 4 5; do
-  pad=white; [[ $i == 1 || $i == 2 ]] && pad=0x1e2127
+# One fixed canvas. The config and terminal frames are shot at the canvas's
+# shape, so their dark background fills it edge to edge. Sheet frames are
+# scaled to the full canvas width and centered on the sheet's grey.
+W=1000 H=600
+for i in 1 2; do
+  chrome --force-device-scale-factor=2 --window-size="1180,$((1180 * H / W))" \
+    --screenshot="$work/f$i.png" "file://$work/f$i.html" >/dev/null
+done
+for i in 3 4 5 6; do shot "$work/f$i.html" "$work/f$i.png"; done
+for i in 1 2 3 4 5 6; do
+  pad=0xf3f3f3; [[ $i == 1 || $i == 2 ]] && pad=0x1e2127
   ffmpeg -loglevel error -y -i "$work/f$i.png" -vf \
-    "scale=$W:$H:force_original_aspect_ratio=decrease:flags=lanczos,pad=$W:$H:0:0:color=$pad" \
+    "scale=$W:$H:force_original_aspect_ratio=decrease:flags=lanczos,pad=$W:$H:(ow-iw)/2:(oh-ih)/2:color=$pad" \
     "$work/f$i-frame.png"
 done
 
@@ -92,7 +115,9 @@ file '$work/f4-frame.png'
 duration 5
 file '$work/f5-frame.png'
 duration 5
-file '$work/f5-frame.png'
+file '$work/f6-frame.png'
+duration 5
+file '$work/f6-frame.png'
 FRAMES
 ffmpeg -loglevel error -y -f concat -safe 0 -i "$work/frames.txt" \
   -vf "fps=1,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none" \

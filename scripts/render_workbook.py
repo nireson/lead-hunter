@@ -9,11 +9,12 @@ sheet tabs, so a headless browser can screenshot it without Excel installed.
     uv run python scripts/render_workbook.py terminal demo-output.txt "command" out.html
     uv run python scripts/render_workbook.py yaml config.yaml out.html [--caption TEXT]
 
---cols and --rows limit the render to the first N visible columns or rows, so a
+--cols and --rows limit the render to the first N visible columns, and to the
+first N rows or a range of rows (--rows 22-34), so a
 screenshot can be small enough to read in a README. Hidden columns are skipped,
 as in Excel. --caption adds a strip above the page, used for the GIF's steps.
-Each page records its rendered height in <body data-h>, which make_demo.sh reads
-(via Chrome's --dump-dom) to size the screenshot to the content.
+Each page records its rendered height and table width in <body data-h data-w>,
+which make_demo.sh reads (via Chrome's --dump-dom) to size the screenshot.
 """
 
 from __future__ import annotations
@@ -31,8 +32,10 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 # Records the page height so make_demo.sh can size each screenshot to its content.
 MEASURE = (
-    "<script>document.body.setAttribute('data-h', "
-    "Math.ceil(document.body.getBoundingClientRect().height))</script>"
+    "<script>var t = document.querySelector('table');"
+    "document.body.setAttribute('data-h', Math.ceil(document.body.getBoundingClientRect().height));"
+    "document.body.setAttribute('data-w', t ? Math.ceil(t.getBoundingClientRect().width) : 0);"
+    "</script>"
 )
 FONT = "Calibri, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
 PX_PER_CHAR = 7.0
@@ -146,7 +149,7 @@ def _cell_style(
 def render_sheet(
     path: Path,
     sheet_name: str,
-    max_rows: int = 60,
+    rows: tuple[int, int] = (1, 60),
     max_cols: int | None = None,
     caption: str | None = None,
 ) -> str:
@@ -161,16 +164,26 @@ def render_sheet(
             continue
         chars = dim.width if dim is not None and dim.width else 8.43
         columns.append((col, round(chars * PX_PER_CHAR + 5)))
-    if max_cols:
+    hidden_right = 0
+    if max_cols and len(columns) > max_cols:
+        last_used = max(
+            (c for c in range(1, ws.max_column + 1) if ws.cell(row=1, column=c).value), default=0
+        )
+        hidden_right = sum(1 for c, _ in columns[max_cols:] if c <= last_used)
         columns = columns[:max_cols]
     widths = [w for _, w in columns]
+    more_px = 150 if hidden_right else 0
 
     rows_html = []
     header = "".join(
         f'<th class="colhead" style="width:{w}px">{get_column_letter(c)}</th>' for c, w in columns
     )
+    if hidden_right:
+        # The sheet goes on: say so, rather than letting the image end mid-sheet.
+        header += f'<th class="colhead more" style="width:{more_px}px"></th>'
     rows_html.append(f'<tr><th class="corner" style="width:34px"></th>{header}</tr>')
-    for r in range(1, min(ws.max_row, max_rows) + 1):
+    first, last = rows
+    for r in range(first, min(ws.max_row, last) + 1):
         height = ws.row_dimensions[r].height
         rowstyle = f' style="height:{height * 1.33:.0f}px"' if height else ""
         cells = []
@@ -181,6 +194,9 @@ def render_sheet(
             spill = isinstance(cell.value, str) and right is None
             style = _cell_style(cell, width - 9, overflow=spill, bar=bars.get(cell.coordinate))
             cells.append(f'<td style="{style}">{text}</td>')
+        if hidden_right:
+            label = f"+{hidden_right} more columns &rarr;" if r == first else ""
+            cells.append(f'<td class="more">{label}</td>')
         rows_html.append(f'<tr{rowstyle}><th class="rowhead">{r}</th>{"".join(cells)}</tr>')
 
     def tab(name: str) -> str:
@@ -191,13 +207,17 @@ def render_sheet(
         return f'<span class="{cls}" style="{style}">{html.escape(name)}</span>'
 
     tabs = "".join(tab(name) for name in wb.sheetnames)
+    table_px = sum(widths) + 36 + more_px
     grid = "#e3e3e3" if gridlines else "transparent"
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
-body {{ margin:0; background:#fff; font-family:{FONT}; font-size:14.5px; color:#1b1b1b; }}
+body {{ margin:0; background:#f3f3f3; font-family:{FONT}; font-size:14.5px; color:#1b1b1b; }}
+td.more {{ border:none; background:linear-gradient(90deg,#ffffff00,#f3f3f3 60%); color:#555;
+      font-size:13px; text-align:right; white-space:nowrap; vertical-align:top;
+      padding-right:10px; }}
 .bar {{ background:#217346; color:#fff; padding:9px 16px; font:600 14px {FONT}; }}
 .bar span {{ opacity:.8; font-weight:400; margin-left:10px; }}
-.wrap {{ overflow:hidden; }}
+.wrap {{ overflow:hidden; background:#fff; padding-bottom:12px; }}
 table {{ border-collapse:collapse; table-layout:fixed; }}
 td {{ border:1px solid {grid}; padding:3px 4px; overflow:hidden; text-overflow:clip;
       line-height:1.3; min-height:{ROW_PX}px; }}
@@ -205,7 +225,7 @@ th.colhead, th.corner {{ background:#f3f3f3; color:#555; font-weight:400; font-s
       border:1px solid #d4d4d4; height:20px; }}
 th.rowhead {{ background:#f3f3f3; color:#555; font-weight:400; font-size:12px; width:34px;
       min-width:34px; border:1px solid #d4d4d4; vertical-align:top; padding-top:4px; }}
-.tabs {{ background:#f3f3f3; margin-top:14px;
+.tabs {{ background:#f3f3f3; padding-top:0; margin-top:0; border-bottom:1px solid #d4d4d4;
       border-top:1px solid #d4d4d4; padding:0 0 0 44px; height:30px; white-space:nowrap; }}
 .tab {{ display:inline-block; padding:6px 16px 3px; font-size:13px; color:#444;
       margin-right:2px; }}
@@ -214,7 +234,7 @@ th.rowhead {{ background:#f3f3f3; color:#555; font-weight:400; font-size:12px; w
 </style></head><body>
 {_caption(caption)}
 <div class="bar">{html.escape(path.name)}<span>{html.escape(sheet_name)}</span></div>
-<div class="wrap"><table style="width:{sum(widths) + 36}px">{"".join(rows_html)}</table></div>
+<div class="wrap"><table style="width:{table_px}px">{"".join(rows_html)}</table></div>
 <div class="tabs">{tabs}</div>
 {MEASURE}
 </body></html>"""
@@ -288,8 +308,8 @@ def render_yaml(text: str, filename: str, caption: str | None = None) -> str:
 body {{ margin:0; background:#1e2127; }}
 .title {{ background:#2c313a; padding:9px 16px; color:#abb2bf;
       font:13px Menlo, 'SF Mono', Consolas, monospace; }}
-pre {{ margin:0; padding:16px 22px; color:#d7dae0;
-      font:15px/1.5 Menlo, 'SF Mono', Consolas, monospace; }}
+pre {{ margin:0; padding:14px 22px; color:#d7dae0;
+      font:14px/1.45 Menlo, 'SF Mono', Consolas, monospace; }}
 .k {{ color:#e5c07b; }} .v {{ color:#98c379; }} .c {{ color:#7f848e; font-style:italic; }}
 {CAPTION_CSS}
 </style></head><body>{_caption(caption)}<div class="title">{html.escape(filename)}</div>
@@ -304,7 +324,9 @@ def main(argv: list[str] | None = None) -> None:
     sheet.add_argument("sheet")
     sheet.add_argument("out", type=Path)
     sheet.add_argument("--cols", type=int)
-    sheet.add_argument("--rows", type=int, default=60)
+    sheet.add_argument(
+        "--rows", default="60", help="Last row (e.g. 30) or a range of rows (e.g. 22-34)."
+    )
     term = sub.add_parser("terminal")
     term.add_argument("text", type=Path)
     term.add_argument("command")
@@ -321,7 +343,9 @@ def main(argv: list[str] | None = None) -> None:
     elif args.mode == "yaml":
         page = render_yaml(args.config.read_text(), args.name or args.config.name, args.caption)
     else:
-        page = render_sheet(args.xlsx, args.sheet, args.rows, args.cols, args.caption)
+        first, _, last = args.rows.rpartition("-")
+        rows = (int(first) if first else 1, int(last))
+        page = render_sheet(args.xlsx, args.sheet, rows, args.cols, args.caption)
     args.out.write_text(page)
 
 

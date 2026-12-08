@@ -1,7 +1,8 @@
 # Freelance and contract software work: a non-journalism example.
 #
-# Expect roughly 60-100 items collected per run and 10-30 sent to the model
-# after the keyword filter, depending on the week.
+# Expect roughly 40-120 items collected per run and 10-45 sent to the model
+# after the keyword filter, depending on the week. In a run on 2026-12-08 all
+# three leads kept came from the HN thread.
 profile:
   name: Freelance Python and automation gigs
   description: |
@@ -50,9 +51,13 @@ sources:
     query: contract
     limit: 40
 
+  # Off by default: in the 2026-12-08 run these two hashtags brought in 80 posts
+  # and none became a lead. Switch one on if your niche uses it.
   - type: mastodon
     instance: mastodon.social
     hashtag: fedihire
+    enabled: false
   - type: mastodon
     instance: fosstodon.org
     hashtag: hiring
+    enabled: false
