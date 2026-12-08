@@ -1,5 +1,14 @@
 # docs
 
+- [real-runs.md](real-runs.md): the 2026-12-08 runs, a hand check of every lead, earlier live runs
+- [adapt-to-your-trade.md](adapt-to-your-trade.md): profile, federal codes and local bid sources, with a worked example
+- [configuration.md](configuration.md): every config option, the commands, local models, a daily cron line
+- [how-it-works.md](how-it-works.md): each pipeline stage, the workbook, and what a 9B model gets wrong
+- [limitations.md](limitations.md): failure cases seen on real government data
+- [setup-checklist.md](setup-checklist.md): what a setup involves, for a client to read before a call
+
+## Images
+
 Screenshots and the demo GIF used in the top-level README. All of them come from real public
 data: the 2026-12-08 snapshot in `snapshots/2026-12-08/` (SAM.gov, Grants.gov, NYC City Record
 and LA RAMP; see [SOURCES.md](../SOURCES.md)), replayed offline with the `qwen3.5:9b` answers

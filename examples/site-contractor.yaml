@@ -14,7 +14,7 @@
 #   2. Change `states:` to the state(s) you work in.
 #   3. Swap the NAICS codes for your trade (look yours up at census.gov/naics).
 #   4. Replace the LA RAMP source with your city or county: a bid RSS feed (type: rss)
-#      or an open-data bid list. docs/ has a guide to finding one.
+#      or an open-data bid list. docs/adapt-to-your-trade.md says how to find one.
 #   5. Run `lead-hunter run -c your-file.yaml --ollama qwen3.5:9b` and check the
 #      Filtered out sheet to tune the profile.
 profile:
