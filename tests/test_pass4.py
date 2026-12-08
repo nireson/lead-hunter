@@ -162,7 +162,8 @@ def test_org_made_up_from_a_handle_gives_way_to_the_header() -> None:
         source="HN",
         source_type="hackernews",
         url="https://news.ycombinator.com/item?id=1",
-        text="Coders Collective [doc.] - Remote (US/EU) - Contract\nDM t.me/directorcoder",
+        text="Coders Collective [doc.] - Remote (US/EU) - Contract\n"
+        "For clients: https://directorofcoders.business\nDM t.me/directorcoder",
     )
     assert header_organization("Director of Coders", raw) == "Coders Collective"
     assert header_organization("Coders Collective", raw) == "Coders Collective"

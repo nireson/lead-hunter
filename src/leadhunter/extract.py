@@ -549,7 +549,11 @@ def header_organization(organization: str, raw: RawLead) -> str:
     """
     if raw.source_type != "hackernews" or not organization:
         return organization
-    if _squash(organization) in _squash(raw.text):
+    # Links don't count: "directorofcoders.business" is where the guess came from.
+    prose = re.sub(
+        r"\S*(https?://|www\.|\.[a-z]{2,}/)\S*|\S+\.(com|net|org|io|business|dev)\b", " ", raw.text
+    )
+    if _squash(organization) in _squash(prose):
         return organization
     fields = header_fields(raw.text.strip().split("\n", 1)[0])
     if len(fields) < 2:
