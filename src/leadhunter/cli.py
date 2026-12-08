@@ -74,6 +74,9 @@ verbose_option = click.option(
 
 
 @click.group(epilog=EPILOG)
+@click.version_option(
+    package_name="lead-hunter", prog_name="lead-hunter", message="%(prog)s %(version)s"
+)
 @click.option("-v", "--verbose", is_flag=True, help=VERBOSE_HELP)
 def main(verbose: bool) -> None:
     """Find leads (contracts, grants, RFPs, jobs, calls for pitches) that match a YAML config."""
@@ -153,6 +156,13 @@ def run(
     config = _load(config_path)
     _apply_ollama(config, ollama_model)
     _require_sources(config)
+    if collect_only and output is not None:
+        click.echo(
+            click.style(
+                "Note: -o is ignored with --collect-only (no workbook is written).", dim=True
+            ),
+            err=True,
+        )
     extractor: Extractor | None = None
     if not collect_only:
         extractor = _make_extractor(config)
@@ -350,6 +360,8 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
                 notes.append(f"{stats.too_old} older than lookback")
             if stats.over_limit:
                 notes.append(f"{stats.over_limit} more over the source's limit")
+            if stats.undated:
+                notes.append(f"{stats.undated} with no date in the feed")
             if notes:
                 note = click.style(f"  ({'; '.join(notes)})", **dim)
         click.echo(f"  {stats.leads:>4}  {name}{note}")
@@ -397,7 +409,11 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
     if collect_only:
         for lead in result.raw_leads:
             click.echo(f"  - {lead.title or lead.text[:60]!r}  {lead.url}")
-        click.echo(f"Collected {_plural(len(result.raw_leads), 'item')} in {_duration(seconds)}.")
+        click.echo(
+            f"{_plural(len(result.raw_leads), 'item')} would go to the model "
+            f"({s.raw_leads} collected). Took {_duration(seconds)}; no model was called and "
+            "no workbook was written."
+        )
     elif s.output_path:
         dropped = len(result.rejected)
         click.echo(

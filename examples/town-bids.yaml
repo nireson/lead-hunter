@@ -1,0 +1,42 @@
+# One real town's bids and RFPs feed, for a small local contractor.
+#
+# The Town of Griffith, Indiana publishes its open bids as RSS. Like many
+# municipal feeds it carries only a title and a link: no date, no description.
+# lead-hunter reads each posting page for items like that, so the due date and
+# status on the page reach the model, and a bid whose due date has passed is
+# dropped in code. The town's robots.txt allows these pages with a 15-second
+# crawl delay, which the HTTP client honors, so a run takes a minute or so.
+#
+# To use your own town or county: find its bids page, look for an RSS link
+# (CivicPlus and Municode sites usually have one), check its robots.txt, and
+# swap the url below.
+profile:
+  name: Public bids for a small site-work and landscaping contractor
+  description: |
+    A small contractor in northwest Indiana that does landscaping, grading,
+    paving, sidewalks, trails, snow removal and grounds maintenance. Wants public
+    bids and RFPs from towns and counties for that kind of work. Not
+    professional services (engineering, legal, audit), not supplies or vehicles.
+
+criteria:
+  lookback_days: 60
+  remote_only: false
+  lead_types: [rfp, contract, other]
+  min_confidence: 0.6
+
+llm:
+  model: claude-haiku-5-5
+  batch_size: 5
+
+http:
+  # The default user agent. This site's firewall answers HTTP 520 to user agents
+  # that contain a URL, so don't add one here.
+  min_delay_seconds: 2
+
+output:
+  path: "output/town-bids-{date}.xlsx"
+
+sources:
+  - type: rss
+    name: Town of Griffith, IN - bids and RFPs
+    url: https://www.griffith.in.gov/rss/rfps

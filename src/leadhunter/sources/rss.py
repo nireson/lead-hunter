@@ -11,7 +11,7 @@ import feedparser
 
 from leadhunter.http import PoliteClient
 from leadhunter.models import RawLead
-from leadhunter.text import html_links, html_to_text
+from leadhunter.text import html_links, html_to_text, truncate
 
 
 async def collect(
@@ -78,7 +78,7 @@ def parse_feed(
     if feed.bozo and warnings is not None:
         warnings.append(
             f"{source_name}: feed is malformed ({feed.bozo_exception}); "
-            f"read {len(feed.entries)} item(s), some may be missing"
+            f"read {_items(len(feed.entries))}, some may be missing"
         )
     latest = (now or datetime.now(UTC)) + timedelta(days=2)
     counts: dict[str, int] = {}
@@ -91,6 +91,8 @@ def parse_feed(
     leads: list[RawLead] = []
     for entry in feed.entries:
         published = entry_datetime(entry)
+        if published is None:
+            count("undated")
         if published is not None and published > latest:
             count("future_dated")
             published = None
@@ -103,10 +105,15 @@ def parse_feed(
         body_html = content[0].get("value", "") if content else entry.get("summary", "")
         body_text = html_to_text(str(body_html), keep_links=roundup)
         text = f"{title}\n\n{body_text}".strip()
+        if not title and body_text:
+            # Untitled items still have a description; its first line stands in.
+            title = truncate(body_text.split("\n", 1)[0], 100)
+            count("untitled")
         link = str(entry.get("link", "")).strip()
         if link and base_url:
             link = urljoin(base_url, link)
         if not text:
+            count("empty")
             continue
         if not link:
             count("no_link")
@@ -126,10 +133,19 @@ def parse_feed(
         )
     if warnings is not None:
         if counts.get("no_link"):
-            warnings.append(f"{source_name}: skipped {counts['no_link']} item(s) with no link")
+            warnings.append(f"{source_name}: skipped {_items(counts['no_link'])} with no link")
+        if counts.get("empty"):
+            warnings.append(
+                f"{source_name}: skipped {_items(counts['empty'])} with no title and no text"
+            )
+        if counts.get("untitled"):
+            warnings.append(
+                f"{source_name}: {_items(counts['untitled'])} had no title; "
+                "used the first line of the description"
+            )
         if counts.get("future_dated"):
             warnings.append(
-                f"{source_name}: {counts['future_dated']} item(s) dated in the future; "
+                f"{source_name}: {_items(counts['future_dated'])} dated in the future; "
                 "their dates were ignored"
             )
     return leads
@@ -141,3 +157,7 @@ def entry_datetime(entry: Any) -> datetime | None:
         if parsed:
             return datetime.fromtimestamp(calendar.timegm(parsed), tz=UTC)
     return None
+
+
+def _items(n: int) -> str:
+    return f"{n} item" if n == 1 else f"{n} items"

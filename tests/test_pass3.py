@@ -270,7 +270,7 @@ async def test_items_over_the_cap_wait_for_the_next_run(tmp_path: Path) -> None:
         second = await _run(tmp_path, tmp_path / "b.xlsx", store, max_items_per_run=5)
     finally:
         store.close()
-    assert any("7 older item(s) were held" in e for e in first.summary.errors)
+    assert any("7 older items were held" in e for e in first.summary.errors)
     assert second.summary.after_seen_filter == 7  # the held items are still unseen
 
 
@@ -281,7 +281,7 @@ def test_agency_demo_runs_offline(tmp_path: Path) -> None:
     out = tmp_path / "agency.xlsx"
     result = CliRunner().invoke(main, ["demo", "--agency", "-o", str(out)])
     assert result.exit_code == 0, result.output
-    assert "7 leads kept. 6 rows on the 'Filtered out' sheet" in result.output
+    assert "8 leads kept. 7 rows on the 'Filtered out' sheet" in result.output
 
     wb = load_workbook(out)
     overview = wb["Overview"]

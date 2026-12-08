@@ -69,6 +69,8 @@ class PoliteClient:
         self._sleep = sleep
         self._clock = clock
         self._hosts: dict[str, _HostState] = {}
+        # Posting pages read for thin feed items, reused by the link check.
+        self._pages: dict[str, httpx.Response] = {}
         self._client = httpx.AsyncClient(
             transport=transport,
             timeout=httpx.Timeout(settings.timeout_seconds),
@@ -96,6 +98,15 @@ class PoliteClient:
         full_url = str(httpx.URL(url, params=params)) if params else url
         await self._check_allowed(full_url)
         return await self._request_with_retries(full_url)
+
+    async def get_page(self, url: str) -> httpx.Response:
+        """GET a posting page once per run: the thin-item reader and the link check share it."""
+        cached = self._pages.get(url)
+        if cached is not None:
+            return cached
+        response = await self.get(url)
+        self._pages[url] = response
+        return response
 
     async def post_json(self, url: str, payload: dict[str, Any]) -> httpx.Response:
         """POST a JSON body to a search API, with the same robots, spacing and retry rules."""

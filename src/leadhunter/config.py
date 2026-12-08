@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import difflib
+import re
+from collections.abc import Iterable
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -90,6 +92,12 @@ class LLMSettings(_Strict):
         ge=1,
         description="Send at most this many new items to the model in one run (newest "
         "first); the rest wait for the next run. Caps time and token spend. null = no cap.",
+    )
+    read_thin_posts: bool = Field(
+        default=True,
+        description="When a feed item has almost no text (many city bid feeds carry only a "
+        "title), read its posting page and give that to the model, so due dates and status "
+        "on the page are seen. One extra polite request per such item.",
     )
     max_tokens: int = Field(default=8000, ge=512)
     timeout_seconds: float = Field(default=300.0, gt=0)
@@ -308,13 +316,25 @@ GRANT_ELIGIBILITY = {
 }
 
 
+def suggest(value: str, choices: Iterable[str]) -> str | None:
+    """The closest choice to a mistyped value: a prefix match first, then a near spelling."""
+    key = value.strip().lower()
+    options = list(choices)
+    if len(key) >= 3:
+        starts = [c for c in options if c.lower().startswith(key) or key.startswith(c.lower())]
+        if len(starts) == 1:
+            return starts[0]
+    guess = difflib.get_close_matches(key, options, n=1, cutoff=0.6)
+    return guess[0] if guess else None
+
+
 def _pick(value: list[str], names: dict[str, str], what: str) -> list[str]:
     out = []
     for raw in value:
         key = raw.strip().lower().replace(" ", "_").replace("-", "_")
         if key not in names:
-            guess = difflib.get_close_matches(key, names, n=1, cutoff=0.6)
-            hint = f" Did you mean '{guess[0]}'?" if guess else ""
+            guess = suggest(key, names)
+            hint = f" Did you mean '{guess}'?" if guess else ""
             raise ValueError(f"unknown {what} '{raw}'.{hint} Use any of: {', '.join(names)}")
         out.append(key)
     return out
@@ -458,6 +478,13 @@ def format_validation_error(path: Path, exc: ValidationError) -> str:
             )
             lines.append(
                 f"  - {loc}.type: {got} is not a source type. Use one of: {', '.join(SOURCE_TYPES)}"
+            )
+        elif kind in ("enum", "literal_error") and isinstance(value, str):
+            expected = re.findall(r"'([^']+)'", str((err.get("ctx") or {}).get("expected", "")))
+            guess = suggest(value, expected)
+            hint = f" Did you mean '{guess}'?" if guess else ""
+            lines.append(
+                f"  - {loc}: '{value}' isn't allowed.{hint} Use one of: {', '.join(expected)}"
             )
         elif kind == "missing":
             lines.append(f"  - {loc}: required setting is missing")

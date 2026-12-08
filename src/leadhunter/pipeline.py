@@ -13,6 +13,7 @@ from pathlib import Path
 
 from leadhunter import filters
 from leadhunter.config import AppConfig
+from leadhunter.enrich import is_thin, read_thin_posts
 from leadhunter.export import RunInfo, write_workbook
 from leadhunter.extract import Extractor, LLMExtractor
 from leadhunter.http import PoliteClient
@@ -99,6 +100,7 @@ async def run_pipeline(
             leads=len(result.leads),
             too_old=result.too_old,
             over_limit=result.over_limit,
+            undated=result.undated,
             error=result.errors[0] if result.errors else None,
         )
         summary.errors.extend(result.errors)
@@ -121,8 +123,8 @@ async def run_pipeline(
         held = len(candidates) - cap
         candidates = candidates[:cap]
         summary.errors.append(
-            f"{held} older item(s) were held for the next run: this run is capped at "
-            f"llm.max_items_per_run = {cap}."
+            f"{_plural(held, 'older item')} {'was' if held == 1 else 'were'} held for the "
+            f"next run: this run is capped at llm.max_items_per_run = {cap}."
         )
 
     summary.sent_to_model = len(candidates)
@@ -131,7 +133,22 @@ async def run_pipeline(
         summary.finished_at = datetime.now(UTC)
         return RunResult(summary=summary, raw_leads=candidates, rejected=rejected)
 
-    # 3. Structured extraction with the LLM. Long roundup posts go in parts.
+    # 3a. Items with almost no text of their own (title-only bid feeds) get their
+    #     posting page read, so the model sees the due date and status on it.
+    if config.llm.read_thin_posts:
+        thin_count = sum(1 for lead in candidates if is_thin(lead))
+        if thin_count:
+            progress(f"Reading {_plural(thin_count, 'posting page')} (feed gave little text)...")
+        summary.thin_items, summary.thin_pages_read = await read_thin_posts(candidates, client)
+        unread = summary.thin_items - summary.thin_pages_read
+        if unread:
+            summary.errors.append(
+                f"{_plural(unread, 'item')} had almost no text in the feed and "
+                f"{'its posting page' if unread == 1 else 'their posting pages'} couldn't be "
+                "read; judged from the title only (marked in the Why column)."
+            )
+
+    # 3b. Structured extraction with the LLM. Long roundup posts go in parts.
     parts = filters.split_roundups(candidates, config.llm.max_chars_per_roundup)
     if isinstance(extractor, LLMExtractor):
         extractor.on_batch = lambda i, n: progress(f"Model: batch {i}/{n}...")

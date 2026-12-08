@@ -69,6 +69,7 @@ async def collect_from(
     result.warnings = warnings
     result.too_old = stats.get("too_old", 0)
     result.over_limit = stats.get("over_limit", 0)
+    result.undated = stats.get("undated", 0)
     result.seconds = time.monotonic() - started
     noun = "item" if len(result.leads) == 1 else "items"
     logger.info("%s: %d %s in %.1fs", name, len(result.leads), noun, result.seconds)

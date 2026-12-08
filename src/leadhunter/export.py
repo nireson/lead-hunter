@@ -200,8 +200,9 @@ def _as_date(value: date | datetime | None) -> date:
     return value or datetime.now(UTC).date()
 
 
-DUE_SOON_FILL = PatternFill(start_color="FFF2CC", end_color="FFF2CC", fill_type="solid")
-DUE_SOON_FONT = Font(color="6B4E00", bold=True)
+# Orange, not the amber used for 'Unverified' link checks, so the two don't read as one.
+DUE_SOON_FILL = PatternFill(start_color="FFE0B2", end_color="FFE0B2", fill_type="solid")
+DUE_SOON_FONT = Font(color="7C2D12", bold=True)
 
 
 def _print_setup(ws: Worksheet, *, repeat_header: bool) -> None:
@@ -324,7 +325,10 @@ class _Sheet:
 
     def section(self, title: str, *headers: str) -> None:
         self.row += 1
-        for col, text in enumerate((title, *headers), 1):
+        # Every band spans the same five columns, whatever the block's own width.
+        labels = (title, *headers)
+        for col in range(1, OVERVIEW_COLUMNS + 1):
+            text = labels[col - 1] if col <= len(labels) else None
             cell = self.ws.cell(row=self.row, column=col, value=text)
             cell.font = Font(bold=True, color=NAVY)
             cell.fill = SECTION_FILL
@@ -340,11 +344,14 @@ class _Sheet:
         self.row += 1
 
 
+OVERVIEW_COLUMNS = 5
+
+
 def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo) -> None:
-    ws.column_dimensions["A"].width = 42
-    ws.column_dimensions["B"].width = 26
-    ws.column_dimensions["C"].width = 20
-    ws.column_dimensions["D"].width = 40
+    ws.column_dimensions["A"].width = 46
+    ws.column_dimensions["B"].width = 24
+    ws.column_dimensions["C"].width = 28
+    ws.column_dimensions["D"].width = 34
     ws.column_dimensions["E"].width = 12
     ws.sheet_view.showGridLines = False
 
@@ -370,20 +377,19 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
         # The first thing a reader wants: a few leads, before the run statistics.
         top = leads[:TOP_LEADS]
         show_due = any(lead.deadline for lead in top)
-        out.section(
-            "Top leads", "Organization", "Pay", "Type", *(("Deadline",) if show_due else ())
-        )
+        # Type last: it is short, and Deadline reads best next to Pay.
+        out.section("Top leads", "Organization", "Pay", "Deadline" if show_due else "", "Type")
         today = _as_date(info.generated)
         for lead in top:
             values: list[object] = [
                 lead.title,
                 lead.organization,
                 _pay_summary(lead),
+                lead.deadline if show_due else None,
                 lead.lead_type.label,
             ]
-            if show_due:
-                values.append(lead.deadline)
             out.line(*values)
+            ws.cell(row=out.row - 1, column=4).alignment = LEFT_TOP
             row = out.row - 1
             for col in (2, 3):
                 ws.cell(row=row, column=col).alignment = LEFT_TOP_WRAP
@@ -393,7 +399,7 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
             if not lead.pay_stated:
                 ws.cell(row=row, column=3).font = MUTED_FONT
             if show_due:
-                due = ws.cell(row=row, column=5)
+                due = ws.cell(row=row, column=4)
                 due.number_format = DATE
                 if _due_soon(lead, today):
                     due.fill = DUE_SOON_FILL
@@ -457,9 +463,9 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
                 muted=True,
             )
 
-        if summary.links_checked and leads:
-            out.section("Link check", "Meaning")
-            for status, meaning in LINK_LEGEND.items():
+        if leads:
+            out.section("Colour key", "Meaning")
+            for status, meaning in LINK_LEGEND.items() if summary.links_checked else ():
                 out.line(status.label, meaning)
                 ws.cell(row=out.row - 1, column=2).alignment = TOP  # one line, spills right
                 fill, color = STATUS_STYLE[status]
@@ -467,6 +473,10 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
                 label.font = Font(color=color, bold=status is not LinkStatus.OK)
                 if fill:
                     label.fill = PatternFill(start_color=fill, end_color=fill, fill_type="solid")
+            out.line("Deadline soon", f"The deadline is {DUE_SOON_DAYS} days away or less.")
+            ws.cell(row=out.row - 1, column=2).alignment = TOP
+            ws.cell(row=out.row - 1, column=1).fill = DUE_SOON_FILL
+            ws.cell(row=out.row - 1, column=1).font = DUE_SOON_FONT
 
         if summary.source_stats:
             out.section("Sources", "Items", "Older than lookback", "Status")
@@ -474,6 +484,8 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
                 status = stats.error or ("OK" if stats.leads else "OK, nothing new")
                 if stats.over_limit and not stats.error:
                     status += f"; {stats.over_limit} more over the source's limit"
+                if stats.undated and not stats.error:
+                    status += f"; {stats.undated} with no date (lookback can't screen them)"
                 out.line(name, stats.leads, stats.too_old or "", status)
 
     if leads:
@@ -533,11 +545,11 @@ STAGE_STYLE = {
 def _write_rejected(ws: Worksheet, rejected: list[Rejection]) -> None:
     columns = [
         ("Stage", 12),
-        ("Reason", 48),
+        ("Reason", 56),
         ("Title", 40),
         ("Organization", 22),
         ("Source", 24),
-        ("Link", 14),
+        ("Link", 8),
     ]
     _header(ws, columns)
     ws.freeze_panes = "A2"
@@ -554,7 +566,7 @@ def _write_rejected(ws: Worksheet, rejected: list[Rejection]) -> None:
     for row, item in enumerate(sorted(rejected, key=order), 2):
         # Posts dropped before the model read them have no organization yet.
         organization = item.organization or (
-            "(not read)" if item.stage in ("keywords", "duplicate") else ""
+            "(not read)" if item.stage in ("keywords", "duplicate") else "(none named)"
         )
         values = [item.stage.capitalize(), item.reason, item.title, organization, item.source]
         for col, value in enumerate(values, 1):

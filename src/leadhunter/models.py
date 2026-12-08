@@ -104,6 +104,11 @@ class RawLead(BaseModel):
     roundup: bool = False  # a post that lists many opportunities (newsletter roundup)
     part_of: str | None = None  # parent fingerprint when a long roundup was split into parts
     part_total: int | None = None
+    # Feed items with almost no text (a bid feed that carries only titles) get the text
+    # of their posting page, read before the model sees them. Not part of the fingerprint.
+    thin: bool = False
+    page_text: str | None = None
+    page_deadline: date | None = None
 
     @property
     def fingerprint(self) -> str:
@@ -132,6 +137,7 @@ class Lead(BaseModel):
     remote: RemoteStatus = RemoteStatus.UNKNOWN
     location: str | None = None
     deadline: date | None = None
+    deadline_from_page: bool = False  # read in code from the posting page, not the model
     posted_on: date | None = None
     tags: list[str] = Field(default_factory=list)
     match_reason: str | None = None
@@ -172,6 +178,7 @@ class SourceResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)  # read, but something looked off
     too_old: int = 0  # items the source had that were older than lookback_days
     over_limit: int = 0  # items inside the lookback cut by the source's limit
+    undated: int = 0  # feed items with no date, which the lookback window can't screen
     seconds: float = 0.0
 
 
@@ -179,6 +186,7 @@ class SourceStats(BaseModel):
     leads: int = 0
     too_old: int = 0
     over_limit: int = 0
+    undated: int = 0
     error: str | None = None
 
 
@@ -189,6 +197,8 @@ class RunSummary(BaseModel):
     after_prefilter: int = 0
     after_seen_filter: int = 0
     sent_to_model: int = 0  # after llm.max_items_per_run
+    thin_items: int = 0  # items with almost no text of their own
+    thin_pages_read: int = 0  # ... whose posting page was read for the model
     extracted: int = 0
     after_criteria: int = 0
     after_dedupe: int = 0

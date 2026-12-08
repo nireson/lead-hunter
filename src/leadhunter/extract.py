@@ -66,7 +66,12 @@ Fields:
   grant, fellowship, or call for pitches, wherever it is, whoever may apply and whatever
   it pays. False only for things that are not an opening at all (discussion posts, news,
   people seeking work, ads for courses) or that say they are closed or expired.
-  Location, remote status, pay and eligibility never make this false.
+  Location, remote status, pay and eligibility never make this false. A grant or bid
+  announced as a forecast ("Status: forecast (not yet open)") counts: it is an early
+  notice the user wants, so set is_opportunity true and add the tag "forecast".
+- posting_page_text, when present, is the text of the posting's own web page, read
+  because the feed item had almost no text. Use it for the deadline, status, scope and
+  organization. A due date before today means the item is closed.
 - work_fits: true if the kind of work (the field, the skills, the role) plausibly fits
   what the user is looking for. Answer as if location, remote status, pay and
   employment type did not exist: the tool filters on those itself, using the remote,
@@ -445,10 +450,20 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
         )
 
     reason = clean_reason(item.match_reason)
+    forecast = bool(_FORECAST.search(raw.text))
+    if not item.is_opportunity and forecast and (not reason or _NOT_OPEN_YET.search(reason)):
+        # The prompt says forecasts count, but a 9B model still rejects them for not being
+        # open yet. Grants.gov marks them in code, so that is trusted over the model.
+        item = item.model_copy(update={"is_opportunity": True})
+        reason = ""
     if not item.is_opportunity:
         if reason and _ELIGIBILITY.search(reason):
             # Small models put "nonprofits only" under is_opportunity; it is a fit problem.
             return reject(f"you may not be eligible: {reason}")
+        if reason and _WRONG_WORK.search(reason):
+            # "a commission-only sales role; it does not involve producing videos" is an
+            # open posting that doesn't fit, so file it under the heading that says so.
+            return reject(f"not the kind of work you described: {reason}")
         return reject(f"not an open opportunity: {reason or 'no reason given'}")
     if not item.work_fits and not objects_only_to_logistics(reason):
         if reason and _ELIGIBILITY.search(reason):
@@ -460,10 +475,27 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
         organization = ""
     pay = normalize_pay(item)
     lead_type = correct_lead_type(item, raw)
-    match_reason = reason or None
+    notes = [reason] if reason else []
     if lead_type is not item.lead_type:
-        note = f"Listed as {lead_type.label}: the post describes a staff job."
-        match_reason = f"{match_reason} {note}" if match_reason else note
+        notes.append(f"Listed as {lead_type.label}: the post describes a staff job.")
+    tags = [t.strip().lower() for t in item.tags if t.strip()]
+    if forecast:
+        notes.append("Forecast: announced, not open for applications yet.")
+        tags = ["forecast", *[t for t in tags if t != "forecast"]]
+    confidence = max(0.0, min(1.0, item.confidence))
+    if raw.thin and not raw.page_text:
+        # The model saw a title and nothing else; its confidence means little.
+        confidence = min(confidence, TITLE_ONLY_CONFIDENCE)
+        notes.append(
+            "Judged from the title only: the feed had no description and the "
+            "posting page couldn't be read. Open the posting to check dates."
+        )
+    elif raw.page_text:
+        notes.append("Details read from the posting page.")
+    match_reason = " ".join(notes) or None
+    deadline = _parse_date(item.deadline)
+    deadline_from_page = deadline is None and raw.page_deadline is not None
+    deadline = deadline or raw.page_deadline
     return Lead(
         title=title,
         organization=organization or NOT_NAMED,
@@ -481,18 +513,32 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
         pay_stated=pay.stated,
         remote=item.remote,
         location=item.location,
-        deadline=_parse_date(item.deadline),
+        deadline=deadline,
+        deadline_from_page=deadline_from_page,
         posted_on=_parse_date(item.posted_on)
         or (raw.published_at.date() if raw.published_at else None),
-        tags=[t.strip().lower() for t in item.tags if t.strip()],
+        tags=tags,
         match_reason=match_reason,
-        confidence=max(0.0, min(1.0, item.confidence)),
+        confidence=confidence,
         source=raw.source,
         source_type=raw.source_type,
         raw_fingerprint=raw.fingerprint,
     )
 
 
+TITLE_ONLY_CONFIDENCE = 0.6
+_FORECAST = re.compile(r"^Status: forecast\b", re.I | re.M)
+_NOT_OPEN_YET = re.compile(
+    r"forecast|not (yet|currently) (open|accepting)|not open yet|applications? (are )?not"
+    r"|not been posted|future",
+    re.I,
+)
+# An is_opportunity=false reason that is really about the kind of work.
+_WRONG_WORK = re.compile(
+    r"(does not|doesn't|do not|don't) (involve|require|include) |\bnot the kind of\b"
+    r"|\bunrelated to\b|\bnot related to\b|outside (the|your) (field|scope|skills)",
+    re.I,
+)
 _REASON_LABEL = re.compile(r"^\s*(included|excluded|include|exclude|reason|match)\s*[:\-]\s*", re.I)
 _ELIGIBILITY = re.compile(
     r"eligib|restricted to|\bonly (open )?(to|for)\b|limited to|reserved for"
@@ -792,6 +838,10 @@ class LLMExtractor:
             }
             if lead.roundup:
                 entry["roundup"] = True
+            if lead.page_text:
+                entry["posting_page_text"] = truncate(
+                    lead.page_text, self.settings.max_chars_per_lead
+                )
             entries.append(entry)
         return (
             f"Today is {self.today.isoformat()}. Describe these {len(leads)} items.\n\n"
@@ -934,7 +984,11 @@ class OpenAICompatExtractor(LLMExtractor):
         model = self.settings.model
         if ids and model not in ids and f"{model}:latest" not in ids:
             hint = f" For Ollama: `ollama pull {model}`." if ":11434" in self.base_url else ""
-            available = ", ".join(sorted(ids)[:8])
+            shown = sorted(ids)
+            available = ", ".join(shown[:8])
+            if len(shown) > 8:
+                more = "`ollama list`" if ":11434" in self.base_url else f"{self.base_url}/models"
+                available += f" and {len(shown) - 8} more; see {more}"
             raise ExtractionAborted(
                 f"{self.base_url} has no model {model!r} (it has: {available}).{hint}"
             )

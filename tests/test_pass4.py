@@ -305,7 +305,8 @@ async def test_pipeline_reports_progress_with_batch_counts(tmp_path: Path) -> No
             RunOptions(output_path=tmp_path / "x.xlsx", now=NOW, progress=messages.append),
         )
     assert messages[0] == "Collecting from 3 sources..."
-    assert messages[2:4] == ["Model: batch 1/2...", "Model: batch 2/2..."]
+    batches = [m for m in messages if m.startswith("Model: batch")]
+    assert batches == ["Model: batch 1/2...", "Model: batch 2/2..."]
 
 
 # --- workbook -------------------------------------------------------------------
@@ -331,8 +332,8 @@ def test_deadline_sits_next_to_type_and_due_soon_is_highlighted(tmp_path: Path) 
     assert header.index("Deadline") == header.index("Type") + 1
     col = header.index("Deadline") + 1
     rows = {ws.cell(r, 1).value: r for r in range(2, ws.max_row + 1)}
-    assert ws.cell(rows["Bid"], col).fill.fgColor.rgb.endswith("FFF2CC")
-    assert not ws.cell(rows["Later"], col).fill.fgColor.rgb.endswith("FFF2CC")
+    assert ws.cell(rows["Bid"], col).fill.fgColor.rgb.endswith("FFE0B2")
+    assert not ws.cell(rows["Later"], col).fill.fgColor.rgb.endswith("FFE0B2")
     remote = header.index("Remote") + 1
     assert ws.cell(rows["Bid"], remote).value == "—"
     basis = header.index("How $/hr was figured") + 1

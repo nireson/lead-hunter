@@ -143,7 +143,8 @@ def meets_criteria(lead: Lead, criteria: Criteria, today: date | None = None) ->
     ):
         # The prompt asks the model to skip closed posts, but a deadline is a date
         # comparison, so it is checked here where it can be trusted and tested.
-        return False, f"deadline passed ({lead.deadline.isoformat()})"
+        where = ", read from the posting page" if lead.deadline_from_page else ""
+        return False, f"deadline passed ({lead.deadline.isoformat()}{where})"
     if criteria.remote_only and lead.remote in (RemoteStatus.ONSITE, RemoteStatus.HYBRID):
         return False, f"not remote ({lead.remote})"
     if criteria.min_hourly_rate is not None:

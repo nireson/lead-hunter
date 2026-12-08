@@ -213,8 +213,8 @@ def test_rss_resolves_relative_links_and_reports_odd_items() -> None:
     assert by_title["From the future"].published_at is None
     assert stats == {"no_link": 1, "future_dated": 1}
     assert warnings == [
-        "Jobs: skipped 1 item(s) with no link",
-        "Jobs: 1 item(s) dated in the future; their dates were ignored",
+        "Jobs: skipped 1 item with no link",
+        "Jobs: 1 item dated in the future; their dates were ignored",
     ]
 
 

@@ -50,7 +50,7 @@ async def _check(
     if not url.startswith(("http://", "https://")):
         return lead, f"not a full URL: {url[:60]!r}"
     try:
-        response = await client.get(url)
+        response = await client.get_page(url)
     except RobotsDisallowed:
         lead.link_status = LinkStatus.ROBOTS
         return lead, None
