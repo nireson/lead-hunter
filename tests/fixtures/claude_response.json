@@ -1,0 +1,48 @@
+{
+  "results": [
+    {
+      "index": 0,
+      "is_opportunity": true,
+      "relevant": true,
+      "title": "Contract Python ETL Developer",
+      "organization": "Example Logistics",
+      "lead_type": "contract",
+      "summary": "Build an ETL pipeline for a small logistics startup over about three months.",
+      "url": "https://example-logistics.example.com/contract",
+      "apply_url": null,
+      "pay_text": "$90-120/hr",
+      "pay_hourly_min": 90,
+      "pay_hourly_max": 120,
+      "pay_stated": true,
+      "remote": "remote",
+      "location": null,
+      "deadline": null,
+      "posted_on": "2026-11-19",
+      "tags": ["Python", "ETL"],
+      "match_reason": "Remote Python contract well above the minimum rate.",
+      "confidence": 0.92
+    },
+    {
+      "index": 1,
+      "is_opportunity": false,
+      "relevant": false,
+      "title": "",
+      "organization": "",
+      "lead_type": "other",
+      "summary": "A developer advertising their own availability.",
+      "url": "https://news.ycombinator.com/item?id=90000002",
+      "apply_url": null,
+      "pay_text": null,
+      "pay_hourly_min": null,
+      "pay_hourly_max": null,
+      "pay_stated": false,
+      "remote": "remote",
+      "location": null,
+      "deadline": null,
+      "posted_on": null,
+      "tags": [],
+      "match_reason": "Seeking work, not offering it.",
+      "confidence": 0.1
+    }
+  ]
+}

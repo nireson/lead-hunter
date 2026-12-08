@@ -1,0 +1,16 @@
+{
+  "https://feeds.example.org/journalism-jobs.rss": {"file": "http/journalism-jobs.rss", "content_type": "application/rss+xml"},
+  "https://careers.example-association.org/rss": {"file": "http/association-careers.rss", "content_type": "application/rss+xml"},
+  "https://careers.example-association.org/robots.txt": {"body": "User-agent: *\nDisallow: /members/\n", "content_type": "text/plain"},
+  "https://pitchdesk-example.substack.com/feed": {"file": "http/pitchdesk.rss", "content_type": "application/rss+xml"},
+  "https://social.example.net/api/v1/timelines/tag/journojobs": {"file": "http/mastodon-journojobs.json", "content_type": "application/json"},
+
+  "https://jobs.example.org/listing/*": {"body": "<html><body>Job posting</body></html>"},
+  "https://careers.example-association.org/job/*": {"body": "<html><body>Job posting</body></html>"},
+  "https://careers.example-association.org/job/2002-copy-chief": {"status": 301, "location": "https://careers.example-association.org/careers"},
+  "https://careers.example-association.org/careers": {"body": "<html><body>All careers</body></html>"},
+  "https://careers.example-association.org/job/2003-science-writer": {"status": 404, "body": "gone"},
+  "https://northwind-review.example.com/*": {"body": "<html><body>Pitch guidelines</body></html>"},
+  "https://lantern-audio.example.com/*": {"body": "<html><body>Podcast producer</body></html>"},
+  "https://ledger-weekly.example.com/*": {"status": 403, "body": "bots not welcome"}
+}

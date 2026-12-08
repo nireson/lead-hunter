@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Run output and local state (collected leads stay on your machine)
+output/
+.lead-hunter/
+*.sqlite3
+*.db
+*.xlsx
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

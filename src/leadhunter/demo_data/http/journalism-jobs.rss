@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+  <title>Example Journalism Jobs</title>
+  <link>https://jobs.example.org/</link>
+  <description>Synthetic job feed for the lead-hunter demo.</description>
+  <item>
+    <title>Senior Investigative Reporter (Remote, US)</title>
+    <link>https://jobs.example.org/listing/1001-senior-investigative-reporter</link>
+    <pubDate>Tue, 17 Nov 2026 14:00:00 GMT</pubDate>
+    <description><![CDATA[<p><strong>The Harbor Ledger</strong> is hiring a senior investigative reporter to lead accountability projects on housing and public money.</p><p>Salary: $95,000-$120,000. Fully remote within the US. Apply by December 15, 2026.</p>]]></description>
+  </item>
+  <item>
+    <title>Data Editor</title>
+    <link>https://jobs.example.org/listing/1002-data-editor</link>
+    <pubDate>Mon, 16 Nov 2026 10:30:00 GMT</pubDate>
+    <description><![CDATA[<p>Civic Signal, a nonprofit newsroom, seeks a data editor to build our elections and budget data desk. Remote-first team. Python and SQL required.</p>]]></description>
+  </item>
+  <item>
+    <title>Editorial Intern</title>
+    <link>https://jobs.example.org/listing/1003-editorial-intern</link>
+    <pubDate>Sun, 15 Nov 2026 09:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Riverbend Weekly seeks an editorial intern for the spring. $16/hour, remote.</p>]]></description>
+  </item>
+  <item>
+    <title>Metro Reporter</title>
+    <link>https://jobs.example.org/listing/1004-metro-reporter</link>
+    <pubDate>Sat, 14 Nov 2026 16:00:00 GMT</pubDate>
+    <description><![CDATA[<p>The Lakeside Courier is hiring a metro reporter. $110,000/year. This role is in-office five days a week; relocation required.</p>]]></description>
+  </item>
+  <item>
+    <title>Contributors wanted (unpaid)</title>
+    <link>https://jobs.example.org/listing/1005-contributors</link>
+    <pubDate>Fri, 13 Nov 2026 12:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Start-up culture blog seeks volunteer contributors. Great exposure!</p>]]></description>
+  </item>
+  <item>
+    <title>Features Editor</title>
+    <link>https://jobs.example.org/listing/0950-features-editor</link>
+    <pubDate>Mon, 12 Oct 2026 12:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Old posting from last month, outside the lookback window.</p>]]></description>
+  </item>
+</channel>
+</rss>

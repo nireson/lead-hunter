@@ -1,0 +1,32 @@
+{
+  "hits": [
+    {
+      "objectID": "90000001",
+      "created_at_i": 1795089600,
+      "author": "example_founder",
+      "story_title": "Ask HN: Freelancer? Seeking freelancer? (November 2026)",
+      "comment_text": "SEEKING FREELANCER | Remote | Python, FastAPI<p>Small logistics startup needs a contractor to build an ETL pipeline. $90-120/hr, about 3 months. Details at <a href=\"https://example-logistics.example.com/contract\">our site</a>.</p>"
+    },
+    {
+      "objectID": "90000002",
+      "created_at_i": 1795003200,
+      "author": "example_dev",
+      "story_title": "Ask HN: Freelancer? Seeking freelancer? (November 2026)",
+      "comment_text": "SEEKING WORK | Remote | Django developer with 10 years experience."
+    },
+    {
+      "objectID": "90000003",
+      "created_at_i": 1700000000,
+      "author": "old_post",
+      "story_title": "Old thread",
+      "comment_text": "Too old to matter."
+    },
+    {
+      "objectID": "90000004",
+      "created_at_i": 1795003200,
+      "author": "empty",
+      "story_title": "Ask HN",
+      "comment_text": null
+    }
+  ]
+}

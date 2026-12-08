@@ -1,0 +1,49 @@
+"""Mastodon public hashtag timelines (documented, unauthenticated API)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from leadhunter.config import MastodonSource
+from leadhunter.http import PoliteClient
+from leadhunter.models import RawLead
+from leadhunter.text import html_links, html_to_text
+
+
+async def collect(source: MastodonSource, client: PoliteClient, cutoff: datetime) -> list[RawLead]:
+    url = f"https://{source.instance}/api/v1/timelines/tag/{source.hashtag}"
+    response = await client.get(url, params={"limit": source.limit})
+    response.raise_for_status()
+    return parse_statuses(response.json(), source.display_name, cutoff)
+
+
+def parse_statuses(statuses: list[dict], source_name: str, cutoff: datetime) -> list[RawLead]:
+    leads: list[RawLead] = []
+    for status in statuses:
+        if status.get("reblog"):
+            status = status["reblog"]
+        created = datetime.fromisoformat(str(status["created_at"]).replace("Z", "+00:00"))
+        if created < cutoff:
+            continue
+        html = str(status.get("content", ""))
+        text = html_to_text(html)
+        url = status.get("url") or status.get("uri")
+        if not text or not url:
+            continue
+        account = status.get("account") or {}
+        card = status.get("card") or {}
+        extra = html_links(html)
+        if card.get("url"):
+            extra.append(str(card["url"]))
+        leads.append(
+            RawLead(
+                source=source_name,
+                source_type="mastodon",
+                url=str(url),
+                text=text,
+                author=account.get("acct"),
+                published_at=created,
+                extra_urls=[u for u in dict.fromkeys(extra) if u != url],
+            )
+        )
+    return leads

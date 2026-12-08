@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+  <title>Pitch Desk (example)</title>
+  <link>https://pitchdesk-example.substack.com</link>
+  <description>Synthetic newsletter of calls for pitches.</description>
+  <item>
+    <title>Calls for pitches: climate, health, and travel</title>
+    <link>https://pitchdesk-example.substack.com/p/calls-for-pitches-nov-19</link>
+    <pubDate>Thu, 19 Nov 2026 08:00:00 GMT</pubDate>
+    <description><![CDATA[<p><strong>Northwind Review</strong> wants reported climate features, 1,500-2,500 words, paying $1.50/word. Pitch the climate editor via <a href="https://northwind-review.example.com/pitch-guidelines">their pitch page</a>.</p>]]></description>
+  </item>
+</channel>
+</rss>

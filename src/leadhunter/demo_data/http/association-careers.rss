@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+  <title>Example Association Careers</title>
+  <link>https://careers.example-association.org/</link>
+  <description>Synthetic association career-center feed for the lead-hunter demo.</description>
+  <item>
+    <title>Senior Investigative Reporter - The Harbor Ledger</title>
+    <link>https://jobs.example.org/listing/1001-senior-investigative-reporter/?utm_source=association&amp;utm_medium=rss</link>
+    <pubDate>Tue, 17 Nov 2026 15:00:00 GMT</pubDate>
+    <description><![CDATA[Cross-posted: The Harbor Ledger, senior investigative reporter, $95k-$120k, remote US.]]></description>
+  </item>
+  <item>
+    <title>Audience Growth Editor - Meridian Public Radio</title>
+    <link>https://careers.example-association.org/job/2001-audience-growth-editor</link>
+    <pubDate>Wed, 18 Nov 2026 13:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Meridian Public Radio is hiring an audience growth editor. $88,000-$102,000. Remote eligible in any US state.</p>]]></description>
+  </item>
+  <item>
+    <title>Copy Chief - Summit Quarterly</title>
+    <link>https://careers.example-association.org/job/2002-copy-chief</link>
+    <pubDate>Wed, 18 Nov 2026 11:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Summit Quarterly needs a copy chief. Remote. $60/hour, 20 hours a week.</p>]]></description>
+  </item>
+  <item>
+    <title>Science Writer - Tidewater Institute</title>
+    <link>https://careers.example-association.org/job/2003-science-writer</link>
+    <pubDate>Thu, 19 Nov 2026 09:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Tidewater Institute seeks a contract science writer. $70/hour. Remote.</p>]]></description>
+  </item>
+  <item>
+    <title>Members-only listing</title>
+    <link>https://careers.example-association.org/members/2004-standards-editor</link>
+    <pubDate>Thu, 19 Nov 2026 10:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Standards editor at Granite State Wire. $105,000. Remote. Full details for members.</p>]]></description>
+  </item>
+</channel>
+</rss>

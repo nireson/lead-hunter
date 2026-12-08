@@ -1,0 +1,36 @@
+[
+  {
+    "id": "113000000000000001",
+    "created_at": "2026-11-18T17:20:00.000Z",
+    "url": "https://social.example.net/@lanternaudio/113000000000000001",
+    "content": "<p>We're hiring! Lantern Audio needs a contract podcast producer for a 10-episode investigative series. $45-60/hr, fully remote. Details: <a href=\"https://lantern-audio.example.com/jobs/podcast-producer\">lantern-audio.example.com/jobs/podcast-producer</a> <a href=\"https://social.example.net/tags/journojobs\">#journojobs</a></p>",
+    "account": {"acct": "lanternaudio"},
+    "card": null,
+    "reblog": null
+  },
+  {
+    "id": "113000000000000002",
+    "created_at": "2026-11-18T09:00:00.000Z",
+    "url": "https://social.example.net/@somejournalist/113000000000000002",
+    "content": "<p>Rough week for local news. Thinking about everyone looking for work right now. <a href=\"https://social.example.net/tags/journojobs\">#journojobs</a></p>",
+    "account": {"acct": "somejournalist"},
+    "card": null,
+    "reblog": null
+  },
+  {
+    "id": "113000000000000003",
+    "created_at": "2026-11-17T12:00:00.000Z",
+    "url": "https://social.example.net/@aggregator/113000000000000003",
+    "content": "",
+    "account": {"acct": "aggregator"},
+    "card": null,
+    "reblog": {
+      "id": "113000000000000004",
+      "created_at": "2026-11-17T11:00:00.000Z",
+      "url": "https://social.example.net/@ledgerweekly/113000000000000004",
+      "content": "<p>The Ledger Weekly is open for pitches on small-business and labor stories. We pay $600 per 1,200-word piece. Send pitches through <a href=\"https://ledger-weekly.example.com/pitch\">our pitch form</a>.</p>",
+      "account": {"acct": "ledgerweekly"},
+      "card": null
+    }
+  }
+]

@@ -1,0 +1,166 @@
+"""A polite HTTP client: robots.txt, per-host spacing, and bounded retries.
+
+Every network request the tool makes goes through PoliteClient, so the rules
+live in one place:
+
+* robots.txt is fetched once per host and honored (RFC 9309 semantics: a 4xx
+  robots file means "no rules", a 5xx or network failure means "stay out").
+* Requests to the same host are spaced at least ``min_delay_seconds`` apart,
+  or the host's ``Crawl-delay`` if it asks for more.
+* 429 and 5xx responses are retried a small number of times with backoff,
+  honoring ``Retry-After`` up to a cap.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from typing import Any
+from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
+
+import httpx
+
+from leadhunter.config import HttpSettings
+
+logger = logging.getLogger(__name__)
+
+MAX_RETRY_AFTER_SECONDS = 60.0
+RETRY_STATUSES = {429, 500, 502, 503, 504}
+
+
+class RobotsDisallowed(Exception):
+    """Raised when robots.txt asks us not to fetch a URL."""
+
+
+def _origin(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}".lower()
+
+
+class _HostState:
+    def __init__(self) -> None:
+        self.lock = asyncio.Lock()
+        self.last_request: float | None = None
+        self.robots: RobotFileParser | None = None
+        self.robots_lock = asyncio.Lock()
+
+
+class PoliteClient:
+    def __init__(
+        self,
+        settings: HttpSettings,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.settings = settings
+        self._sleep = sleep
+        self._clock = clock
+        self._hosts: dict[str, _HostState] = {}
+        self._client = httpx.AsyncClient(
+            transport=transport,
+            timeout=httpx.Timeout(settings.timeout_seconds),
+            follow_redirects=True,
+            headers={"User-Agent": settings.user_agent},
+        )
+
+    async def __aenter__(self) -> PoliteClient:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self.aclose()
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    # -- public API -----------------------------------------------------------
+
+    async def allowed(self, url: str) -> bool:
+        robots = await self._robots_for(url)
+        return robots.can_fetch(self.settings.user_agent, url)
+
+    async def get(self, url: str, params: dict[str, Any] | None = None) -> httpx.Response:
+        """GET a URL politely. Raises RobotsDisallowed or httpx errors."""
+        full_url = str(httpx.URL(url, params=params)) if params else url
+        if not await self.allowed(full_url):
+            raise RobotsDisallowed(full_url)
+        return await self._request_with_retries(full_url)
+
+    # -- internals ------------------------------------------------------------
+
+    def _host(self, url: str) -> _HostState:
+        origin = _origin(url)
+        if origin not in self._hosts:
+            self._hosts[origin] = _HostState()
+        return self._hosts[origin]
+
+    def _delay_for(self, url: str) -> float:
+        delay = self.settings.min_delay_seconds
+        robots = self._host(url).robots
+        if robots is not None:
+            crawl_delay = robots.crawl_delay(self.settings.user_agent)
+            if crawl_delay:
+                delay = max(delay, float(crawl_delay))
+        return delay
+
+    async def _spaced_get(self, url: str) -> httpx.Response:
+        host = self._host(url)
+        async with host.lock:
+            if host.last_request is not None:
+                wait = self._delay_for(url) - (self._clock() - host.last_request)
+                if wait > 0:
+                    await self._sleep(wait)
+            try:
+                return await self._client.get(url)
+            finally:
+                host.last_request = self._clock()
+
+    async def _request_with_retries(self, url: str) -> httpx.Response:
+        attempt = 0
+        while True:
+            response = await self._spaced_get(url)
+            if response.status_code not in RETRY_STATUSES or attempt >= self.settings.max_retries:
+                return response
+            attempt += 1
+            wait = self._retry_wait(response, attempt)
+            logger.info("HTTP %s from %s, retrying in %.1fs", response.status_code, url, wait)
+            await self._sleep(wait)
+
+    @staticmethod
+    def _retry_wait(response: httpx.Response, attempt: int) -> float:
+        header = response.headers.get("Retry-After")
+        if header:
+            try:
+                return min(float(header), MAX_RETRY_AFTER_SECONDS)
+            except ValueError:
+                pass
+        return min(2.0**attempt, MAX_RETRY_AFTER_SECONDS)
+
+    async def _robots_for(self, url: str) -> RobotFileParser:
+        host = self._host(url)
+        async with host.robots_lock:
+            if host.robots is None:
+                host.robots = await self._fetch_robots(url)
+            return host.robots
+
+    async def _fetch_robots(self, url: str) -> RobotFileParser:
+        robots_url = f"{_origin(url)}/robots.txt"
+        parser = RobotFileParser(robots_url)
+        try:
+            response = await self._spaced_get(robots_url)
+        except httpx.HTTPError as exc:
+            logger.warning("Could not fetch %s (%s); treating host as off-limits", robots_url, exc)
+            parser.disallow_all = True
+            return parser
+
+        if response.status_code >= 500:
+            parser.disallow_all = True
+        elif response.status_code >= 400:
+            parser.allow_all = True
+        else:
+            parser.parse(response.text.splitlines())
+        return parser

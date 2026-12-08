@@ -1,0 +1,54 @@
+# Freelance and contract software work: a non-journalism example.
+profile:
+  name: Freelance Python and automation gigs
+  description: |
+    Freelance, contract or fractional software work I can do remotely: Python,
+    data pipelines, web scraping and ETL, LLM integrations, internal tools and
+    workflow automation for small teams. Not interested in full-time W-2 roles,
+    equity-only work, or agencies reselling work at junior rates.
+
+criteria:
+  lookback_days: 7
+  include_keywords: ["python", "automation", "llm", "ai", "data", "scraping", "django", "fastapi", "contract", "freelance"]
+  exclude_keywords: ["equity only", "unpaid", "rev share", "senior java"]
+  min_hourly_rate: 75
+  include_unknown_pay: true
+  remote_only: true
+  lead_types: [freelance, contract, parttime]
+  min_confidence: 0.65
+
+llm:
+  model: claude-haiku-5-5
+  batch_size: 15
+
+http:
+  user_agent: "lead-hunter/0.1 (+https://github.com/YOUR-USERNAME/lead-hunter)"
+  min_delay_seconds: 2
+
+output:
+  path: output/dev-gigs-{date}.xlsx
+
+sources:
+  # We Work Remotely publishes category RSS feeds.
+  - type: rss
+    name: We Work Remotely - Programming
+    url: https://weworkremotely.com/categories/remote-programming-jobs.rss
+  - type: rss
+    name: We Work Remotely - DevOps
+    url: https://weworkremotely.com/categories/remote-devops-sysadmin-jobs.rss
+
+  # Hacker News: recent comments mentioning freelance Python work. For the
+  # monthly "Freelancer? Seeking freelancer?" thread, set story_id instead.
+  - type: hackernews
+    name: HN - freelance python
+    query: freelance python
+  # - type: hackernews
+  #   name: HN - Seeking freelancer (this month)
+  #   story_id: 12345678
+
+  - type: mastodon
+    instance: mastodon.social
+    hashtag: fedihire
+  - type: mastodon
+    instance: fosstodon.org
+    hashtag: hiring

@@ -1,0 +1,40 @@
+# Demo configuration. Same shape as examples/journalism.yaml, but every URL is
+# served from local fixtures (see routes.json), so the demo needs no network
+# and no API key. All organizations and postings are fictional.
+profile:
+  name: Remote journalism leads (demo)
+  description: |
+    Well-paid remote journalism and journalism-adjacent work: staff reporting and
+    editing roles, freelance assignments, calls for pitches, audio and data work.
+
+criteria:
+  lookback_days: 14
+  exclude_keywords: ["unpaid", "volunteer", "for exposure"]
+  min_hourly_rate: 50
+  include_unknown_pay: true
+  remote_only: true
+  min_confidence: 0.6
+
+http:
+  min_delay_seconds: 0
+
+output:
+  path: output/demo-leads.xlsx
+
+state:
+  path: null
+
+sources:
+  - type: rss
+    name: Example Journalism Jobs
+    url: https://feeds.example.org/journalism-jobs.rss
+  - type: rss
+    name: Example Association Careers
+    url: https://careers.example-association.org/rss
+  - type: substack
+    name: "Substack: pitchdesk"
+    publication: pitchdesk-example
+  - type: mastodon
+    name: "Mastodon #journojobs"
+    instance: social.example.net
+    hashtag: journojobs
