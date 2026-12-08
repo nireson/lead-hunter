@@ -189,6 +189,10 @@ class Extractor(Protocol):
     async def extract(self, leads: list[RawLead]) -> list[Lead]: ...
 
 
+class ExtractionAborted(RuntimeError):
+    """Raised when the API rejects every request (bad key, unknown model)."""
+
+
 class ClaudeExtractor:
     """Batches raw leads through the Anthropic Messages API."""
 
@@ -246,7 +250,12 @@ class ClaudeExtractor:
         )
 
     async def _extract_batch(self, leads: list[RawLead]) -> list[Lead]:
-        from anthropic import APIError
+        from anthropic import (
+            APIError,
+            AuthenticationError,
+            NotFoundError,
+            PermissionDeniedError,
+        )
 
         try:
             response = await self.client.messages.create(
@@ -259,6 +268,16 @@ class ClaudeExtractor:
                     "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA},
                 },
             )
+        except (AuthenticationError, PermissionDeniedError) as exc:
+            raise ExtractionAborted(
+                f"Claude API rejected the request ({exc.status_code}). "
+                "Check that ANTHROPIC_API_KEY is set and valid."
+            ) from exc
+        except NotFoundError as exc:
+            raise ExtractionAborted(
+                f"Claude API returned 404 for model {self.settings.model!r}. "
+                "Check llm.model in your config."
+            ) from exc
         except APIError as exc:
             logger.error("Claude request failed for a batch of %d leads: %s", len(leads), exc)
             return []

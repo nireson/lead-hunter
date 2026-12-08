@@ -5,12 +5,15 @@ from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from conftest import FIXTURES, make_raw
 from leadhunter.config import Criteria, LLMSettings, Profile
 from leadhunter.extract import (
     OUTPUT_SCHEMA,
     ClaudeExtractor,
     Extraction,
+    ExtractionAborted,
     ReplayExtractor,
     extraction_to_lead,
     parse_results,
@@ -171,3 +174,31 @@ async def test_real_sdk_client_round_trip_without_network() -> None:
     assert seen["body"]["output_config"]["format"]["type"] == "json_schema"
     assert [lead.organization for lead in leads] == ["Example Logistics"]
     assert extractor.output_tokens == 250
+
+
+def _sdk_returning(status: int) -> Any:
+    import httpx2
+    from anthropic import AsyncAnthropic
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            status, json={"type": "error", "error": {"type": "x", "message": "nope"}}
+        )
+
+    return AsyncAnthropic(
+        api_key="test-key-not-real",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
+        max_retries=0,
+    )
+
+
+@pytest.mark.parametrize("status", [401, 404])
+async def test_auth_and_model_errors_abort_the_run(status: int) -> None:
+    extractor = ClaudeExtractor(LLMSettings(), Profile(), Criteria(), client=_sdk_returning(status))
+    with pytest.raises(ExtractionAborted):
+        await extractor.extract(hn_leads())
+
+
+async def test_server_errors_skip_the_batch() -> None:
+    extractor = ClaudeExtractor(LLMSettings(), Profile(), Criteria(), client=_sdk_returning(500))
+    assert await extractor.extract(hn_leads()) == []

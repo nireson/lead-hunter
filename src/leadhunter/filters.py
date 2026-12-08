@@ -15,7 +15,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from leadhunter.config import Criteria
 from leadhunter.models import Lead, RawLead, RemoteStatus
 
-TRACKING_PARAMS = re.compile(r"^(utm_.*|ref|ref_src|source|fbclid|gclid|mc_cid|mc_eid)$", re.I)
+TRACKING_PARAMS = re.compile(r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid)$", re.I)
 
 
 # --- before the LLM ------------------------------------------------------------

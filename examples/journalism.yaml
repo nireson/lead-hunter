@@ -26,7 +26,7 @@ llm:
 
 http:
   # Put a way to reach you in the user agent so site owners can get in touch.
-  user_agent: "lead-hunter/0.1 (+https://github.com/YOUR-USERNAME/lead-hunter)"
+  user_agent: "lead-hunter/0.1 (+https://github.com/nireson/lead-hunter)"
   min_delay_seconds: 2
 
 output:

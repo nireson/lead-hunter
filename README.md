@@ -4,10 +4,11 @@ Pulls job postings, freelance gigs and calls for pitches from RSS feeds and publ
 
 <!-- TODO: record docs/demo.gif. Suggested: run `uv run lead-hunter demo` in a terminal
      sized to ~100x30, then open output/demo-leads.xlsx and scroll the "All leads" sheet.
-     Record with a screen recorder (e.g. Kap or asciinema + agg), keep it under 1 MB. -->
-![Demo: lead-hunter run and the resulting workbook](docs/demo.gif)
+     Record with a screen recorder (e.g. Kap or asciinema + agg), keep it under 1 MB,
+     then uncomment the image line below. -->
+<!-- ![Demo: lead-hunter run and the resulting workbook](docs/demo.gif) -->
 
-[![CI](https://github.com/YOUR-USERNAME/lead-hunter/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-USERNAME/lead-hunter/actions/workflows/ci.yml)
+[![CI](https://github.com/nireson/lead-hunter/actions/workflows/ci.yml/badge.svg)](https://github.com/nireson/lead-hunter/actions/workflows/ci.yml)
 
 ## Why I built this
 
@@ -18,7 +19,7 @@ The best-paid journalism work I've found rarely shows up on the big job sites. I
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.11+.
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/lead-hunter.git
+git clone https://github.com/nireson/lead-hunter.git
 cd lead-hunter
 uv sync
 
@@ -123,7 +124,8 @@ src/leadhunter/
 - **Feeds rot.** Some sites advertise an RSS link that actually serves HTML, or stop updating a feed. Those show up as source errors in the run output rather than failing the run.
 - **Pay normalization is an estimate.** Converting "$1.50/word" or "$600 per piece" to an hourly figure depends on the model's guess at the hours involved. The workbook shows the original wording next to the estimate.
 - **The model can be wrong.** It occasionally misreads who is hiring or whether a post is still open. Confidence scores and the "Why it matched" column help, but check before you apply.
-- **Link checks are shallow.** A 200 response means the page exists, not that the posting is still open.
+- **Link checks are shallow.** A 200 response means the page exists, not that the posting is still open. Links that return 5xx, 401/403/429 or time out are kept and flagged as unverified rather than dropped.
+- **One request at a time per host.** Requests to the same host are serialized for politeness, so one slow host slows link checks for every lead on that host. That's fine at this scale (tens to low hundreds of leads per run).
 - No scheduler is built in; run it from cron or a CI schedule if you want it daily.
 
 ## License

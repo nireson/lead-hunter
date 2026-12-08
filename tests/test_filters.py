@@ -49,7 +49,7 @@ def test_prefilter_excludes_and_drops_old_leads() -> None:
             "https://example.org/jobs/1",
         ),
         ("https://example.org/jobs/1#apply", "https://example.org/jobs/1"),
-        ("https://example.org/item?id=5&ref=hn", "https://example.org/item?id=5"),
+        ("https://example.org/item?id=5&ref=hn", "https://example.org/item?id=5&ref=hn"),
         ("https://example.org/item?b=2&a=1", "https://example.org/item?a=1&b=2"),
     ],
 )

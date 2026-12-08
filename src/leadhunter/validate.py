@@ -23,9 +23,10 @@ async def validate_leads(
 ) -> list[Lead]:
     """Return the leads worth keeping, each with ``link_status`` filled in.
 
-    Dropped: dead links (404, 410, 5xx after retries) and links that redirect to a
-    generic careers page. Kept but flagged: links we were blocked from or told
-    not to fetch by robots.txt.
+    Dropped: dead links (404, 410 and other 4xx) and links that redirect to a
+    generic careers page. Kept but flagged: links we were blocked from, that
+    timed out or returned 5xx (the site may just be briefly down), or that
+    robots.txt told us not to fetch.
     """
     results = await asyncio.gather(*(_check(lead, client, settings) for lead in leads))
     kept = [lead for lead, keep in results if keep]
@@ -49,7 +50,7 @@ async def _check(
         logger.debug("Dropping %s: %s", url, exc)
         return lead, False
 
-    if response.status_code in BLOCKED_STATUSES:
+    if response.status_code in BLOCKED_STATUSES or response.status_code >= 500:
         lead.link_status = LinkStatus.UNVERIFIED
         return lead, True
     if response.status_code >= 400:

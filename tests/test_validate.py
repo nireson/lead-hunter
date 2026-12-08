@@ -17,13 +17,14 @@ ROUTES = {
     },
     "https://jobs.example.org/careers/": {"body": "all jobs"},
     "https://jobs.example.org/blocked": {"status": 403},
+    "https://jobs.example.org/down": {"status": 503},
 }
 
 
 async def test_link_check_outcomes() -> None:
     leads = [
         make_lead(title=name, url=f"https://jobs.example.org/{name}")
-        for name in ("live", "gone", "moved", "blocked", "members/secret")
+        for name in ("live", "gone", "moved", "blocked", "down", "members/secret")
     ]
     client, transport = make_client(ROUTES, max_retries=0)
     async with client:
@@ -33,6 +34,7 @@ async def test_link_check_outcomes() -> None:
     assert status == {
         "live": LinkStatus.OK,
         "blocked": LinkStatus.UNVERIFIED,
+        "down": LinkStatus.UNVERIFIED,
         "members/secret": LinkStatus.ROBOTS,
     }
     assert "https://jobs.example.org/members/secret" not in transport.requests

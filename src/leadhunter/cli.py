@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
 from importlib.resources import files
 from pathlib import Path
+from typing import Any
 
 import click
 from pydantic import ValidationError
 
 from leadhunter.config import AppConfig, load_config
-from leadhunter.extract import ClaudeExtractor, Extractor, ReplayExtractor
+from leadhunter.extract import ClaudeExtractor, ExtractionAborted, Extractor, ReplayExtractor
 from leadhunter.fixtures import FixtureTransport
 from leadhunter.http import PoliteClient
 from leadhunter.pipeline import RunOptions, RunResult, run_pipeline
@@ -78,7 +80,7 @@ def run(
             )
 
     try:
-        result = asyncio.run(go())
+        result = _run_async(go)
     finally:
         if store is not None:
             store.close()
@@ -117,7 +119,7 @@ def demo(output: Path, live_llm: bool) -> None:
                 config, client, extractor, RunOptions(output_path=output, now=DEMO_NOW)
             )
 
-    _report(asyncio.run(go()))
+    _report(_run_async(go))
 
 
 @main.command("check-config")
@@ -134,6 +136,13 @@ def check_config(config_path: Path) -> None:
         click.echo(f"Minimum pay: ${criteria.min_hourly_rate:.0f}/hr")
     click.echo(f"Remote only: {'yes' if criteria.remote_only else 'no'}")
     click.echo(f"Model: {config.llm.model}")
+
+
+def _run_async(go: Callable[[], Coroutine[Any, Any, RunResult]]) -> RunResult:
+    try:
+        return asyncio.run(go())
+    except ExtractionAborted as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 def _load(path: Path) -> AppConfig:
