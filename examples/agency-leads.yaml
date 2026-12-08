@@ -4,19 +4,24 @@
 #
 # Every source is a public feed or documented API that allows automated access.
 # Swap in your own: a state or city procurement RSS feed, an industry
-# association's RFP board, or a trade newsletter on Substack.
+# association's RFP board, or a trade newsletter on Substack. Federal contract
+# RFPs live on SAM.gov, whose API needs a free key; it isn't wired in here.
 profile:
   name: Contract work and funding for a small automation agency
   description: |
     Work a small web, data and workflow-automation agency could bid on or pitch:
     contracts and RFPs for websites, internal tools, data pipelines, reporting
-    dashboards or AI/LLM integrations; companies asking for contractors or an
-    outside team; and government funding notices that small businesses or
-    technology vendors are eligible for. Not staff jobs, not hardware, not
-    construction.
+    dashboards or AI/LLM integrations, and companies asking for contractors or an
+    outside team.
+    Also funding the agency could apply for itself: grants open to small
+    for-profit businesses for building a software, data or AI product (SBIR and
+    STTR Phase I count), or programs that pay for digital tools and technical
+    help for small businesses. Not research grants that need a lab, not funding
+    only nonprofits or governments can receive.
+    Not staff jobs, not hardware, not construction.
 
 criteria:
-  lookback_days: 21
+  lookback_days: 30         # funding calls stay open for weeks
   include_keywords: []
   exclude_keywords: ["unpaid", "equity only", "construction", "janitorial"]
   min_hourly_rate: 90        # for contracts that state an hourly or project rate
@@ -38,14 +43,24 @@ output:
   path: "output/agency-leads-{date}.xlsx"
 
 sources:
-  # Federal Register public API (RSS output): recent notices that mention small
-  # businesses and grants. No key needed. Most are paperwork, not opportunities;
-  # the model sorts real funding calls from the rest and the Filtered out sheet
-  # shows what it rejected.
-  - type: rss
-    name: Federal Register - small business grant notices
-    url: "https://www.federalregister.gov/api/v1/documents.rss?conditions[term]=%22small+business%22+grant&conditions[type][]=NOTICE&order=newest"
+  # Federal funding opportunities from the public Grants.gov API (no key needed).
+  # Business, community development and information categories, newest first,
+  # with each opportunity's synopsis, award range and eligibility fetched so the
+  # model can judge fit. Grants.gov is dominated by research grants (NIH, NSF);
+  # without the category filter most results are clinical and lab science.
+  - type: grantsgov
+    name: Grants.gov - business, community and information programs
+    categories: [business_and_commerce, community_development, information_and_statistics]
     limit: 25
+
+  # Small Business Innovation Research calls: federal R&D money for small firms.
+  # The exact phrase plus these categories keeps out most of the biomedical
+  # research grants that a plain "SBIR" search returns.
+  - type: grantsgov
+    name: Grants.gov - SBIR/STTR
+    keyword: '"small business innovation research"'
+    categories: [science_and_technology, business_and_commerce, information_and_statistics]
+    limit: 15
 
   # Companies in this month's HN hiring thread that want contractors.
   - type: hackernews
