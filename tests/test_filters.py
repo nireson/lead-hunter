@@ -111,3 +111,31 @@ def test_dedupe_leads_keeps_most_confident_copy() -> None:
     assert len(unique) == 2
     assert unique[0].source == "B"
     assert unique[1].title == "Editor"
+
+
+def test_long_roundup_is_split_into_parts_with_their_own_links() -> None:
+    from leadhunter.filters import split_roundups
+    from leadhunter.pipeline import answered
+
+    paras = [f"Outlet {i} wants pitches (https://o{i}.example/pitch)" for i in range(30)]
+    lead = make_raw(text="\n\n".join(paras), roundup=True)
+    parts = split_roundups([lead], 400)
+    assert len(parts) > 1
+    assert all(p.part_of == lead.fingerprint and p.part_total == len(parts) for p in parts)
+    assert parts[0].text.startswith(f"(Part 1 of {len(parts)} of this post)")
+    assert parts[0].extra_urls[0] == "https://o0.example/pitch"
+    # the original only counts as seen once every part was answered
+    assert answered([lead], parts[:-1]) == []
+    assert answered([lead], parts) == [lead]
+    short = make_raw(url="https://jobs.example.org/2", text="short", roundup=True)
+    assert split_roundups([short], 400) == [short]
+
+
+def test_exclude_keywords_skip_roundups_but_apply_to_their_leads() -> None:
+    from leadhunter.filters import meets_criteria, prefilter
+
+    criteria = Criteria(exclude_keywords=["volunteer"])
+    roundup = make_raw(text="Paid call... also a volunteer gig", roundup=True)
+    assert prefilter([roundup], criteria, NOW - timedelta(days=30)) == [roundup]
+    ok, reason = meets_criteria(make_lead(summary="Volunteer editor"), criteria)
+    assert not ok and reason == "contains excluded keyword 'Volunteer'"

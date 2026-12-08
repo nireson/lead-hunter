@@ -1,56 +1,104 @@
-"""Write leads to a formatted Excel workbook."""
+"""Write leads to a formatted Excel workbook.
+
+Sheets, in order:
+
+* Overview: the criteria the run used, the funnel from collected to kept,
+  per-source counts and any problems. Opens first.
+* All leads / Pay stated / Pay not stated: one row per lead, sorted so stated,
+  higher pay comes first. Pay and dates are real numbers and dates, so Excel's
+  sort and number filters work on them.
+* Filtered out: everything the run dropped, with the stage and the reason.
+"""
 
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
-from datetime import date
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from leadhunter.models import Lead
+from leadhunter.filters import strip_tracking
+from leadhunter.models import Lead, LeadType, LinkStatus, Rejection, RunSummary
 
-HEADER_FILL = PatternFill(start_color="1F3A5F", end_color="1F3A5F", fill_type="solid")
+if TYPE_CHECKING:
+    from leadhunter.config import AppConfig
+
+NAVY = "1F3A5F"
+HEADER_FILL = PatternFill(start_color=NAVY, end_color=NAVY, fill_type="solid")
 HEADER_FONT = Font(color="FFFFFF", bold=True)
+HEADER_ALIGN = Alignment(vertical="center", wrap_text=True)
+BAND_FILL = PatternFill(start_color="F3F6FA", end_color="F3F6FA", fill_type="solid")
+SECTION_FILL = PatternFill(start_color="DCE6F1", end_color="DCE6F1", fill_type="solid")
 LINK_FONT = Font(color="0563C1", underline="single")
-WRAP = Alignment(wrap_text=True, vertical="top")
+MUTED_FONT = Font(color="6B7280", italic=True)
+TOP = Alignment(vertical="top")
+TOP_WRAP = Alignment(vertical="top", wrap_text=True)
+TOP_RIGHT = Alignment(vertical="top", horizontal="right")
+RULE = Border(bottom=Side(style="thin", color="D0D7E2"))
+
+# Text colors keep at least 4.5:1 contrast on their fills.
+STATUS_STYLE = {
+    LinkStatus.OK: ("E2F0D9", "2E5E1F"),
+    LinkStatus.UNVERIFIED: ("FFF2CC", "6B4E00"),
+    LinkStatus.ROBOTS: ("FFF2CC", "6B4E00"),
+    LinkStatus.NOT_CHECKED: ("EDEDED", "404040"),
+}
+
+MONEY = '"$"#,##0'
+MONEY_EST = '"~$"#,##0'
+DATE = "yyyy-mm-dd"
+PERCENT = "0%"
 
 
-def _pay_range(lead: Lead) -> str:
-    low, high = lead.pay_hourly_min, lead.pay_hourly_max
-    if low is None and high is None:
-        return ""
-    if low is None or high is None or round(low) == round(high):
-        return f"${round(high if high is not None else low or 0)}"
-    return f"${round(low)}-{round(high)}"
+@dataclass
+class Column:
+    name: str
+    width: int
+    get: Callable[[Lead], object]
+    kind: str = "text"  # text, wrap, money, date, percent, link, status
 
 
-Column = tuple[str, int, Callable[[Lead], object]]
+def _hourly(value: float | None) -> float | None:
+    return None if value is None else round(value)
+
 
 COLUMNS: list[Column] = [
-    ("Title", 38, lambda lead: lead.title),
-    ("Organization", 24, lambda lead: lead.organization),
-    ("Type", 14, lambda lead: lead.lead_type.label),
-    ("Pay (as stated)", 26, lambda lead: lead.pay_text or ""),
-    ("$/hr (est.)", 11, _pay_range),
-    ("Remote", 10, lambda lead: lead.remote.value),
-    ("Deadline", 12, lambda lead: lead.deadline.isoformat() if lead.deadline else ""),
-    ("Summary", 60, lambda lead: lead.summary),
-    ("Link", 40, lambda lead: lead.best_url),
-    ("Link check", 14, lambda lead: lead.link_status.value.replace("_", " ")),
-    ("Source", 26, lambda lead: lead.source),
-    ("Posted", 12, lambda lead: lead.posted_on.isoformat() if lead.posted_on else ""),
-    ("Found", 12, lambda lead: lead.found_on.isoformat()),
-    ("Confidence", 11, lambda lead: round(lead.confidence, 2)),
-    ("Tags", 24, lambda lead: ", ".join(lead.tags)),
-    ("Why it matched", 48, lambda lead: lead.match_reason or ""),
+    Column("Title", 36, lambda lead: lead.title, "wrap"),
+    Column("Organization", 22, lambda lead: lead.organization, "wrap"),
+    Column("Type", 14, lambda lead: lead.lead_type.label),
+    Column("Min $/hr", 10, lambda lead: _hourly(lead.pay_hourly_min), "money"),
+    Column("Max $/hr", 10, lambda lead: _hourly(lead.pay_hourly_max), "money"),
+    Column("Pay as stated", 28, lambda lead: lead.pay_text, "wrap"),
+    Column("How $/hr was figured", 22, lambda lead: lead.pay_basis, "wrap"),
+    Column("Remote", 9, lambda lead: lead.remote.label),
+    Column("Deadline", 11, lambda lead: lead.deadline, "date"),
+    Column("Why it matched", 40, lambda lead: lead.match_reason or "", "wrap"),
+    Column("Summary", 50, lambda lead: lead.summary, "wrap"),
+    Column("Link", 14, lambda lead: "Open posting", "link"),
+    Column("Link check", 20, lambda lead: lead.link_status.label, "status"),
+    Column("Source", 22, lambda lead: lead.source, "wrap"),
+    Column("Posted", 11, lambda lead: lead.posted_on, "date"),
+    Column("Confidence", 11, lambda lead: lead.confidence, "percent"),
+    Column("Tags", 20, lambda lead: ", ".join(lead.tags), "wrap"),
+    Column("Found", 11, lambda lead: lead.found_on, "date"),
 ]
-LINK_COLUMN = next(i for i, c in enumerate(COLUMNS, 1) if c[0] == "Link")
-WRAPPED = {"Summary", "Why it matched", "Pay (as stated)"}
+
+
+@dataclass
+class RunInfo:
+    """Context for the Overview and Filtered out sheets."""
+
+    config: AppConfig | None = None
+    summary: RunSummary | None = None
+    rejected: list[Rejection] | None = None
+    generated: datetime | date | None = None
 
 
 def sort_key(lead: Lead) -> tuple[int, float, float]:
@@ -59,68 +107,255 @@ def sort_key(lead: Lead) -> tuple[int, float, float]:
 
 
 def write_workbook(
-    leads: list[Lead], path: Path, *, title: str = "Leads", generated: date | None = None
+    leads: list[Lead],
+    path: Path,
+    *,
+    title: str | None = None,
+    generated: date | datetime | None = None,
+    info: RunInfo | None = None,
 ) -> Path:
+    info = info or RunInfo()
+    if generated is not None:
+        info.generated = generated
+    title = title or (info.config.profile.name if info.config else "Leads")
     path.parent.mkdir(parents=True, exist_ok=True)
     ordered = sorted(leads, key=sort_key)
 
     wb = Workbook()
-    ws_all = wb.active
-    assert ws_all is not None
-    ws_all.title = "All leads"
-    _write_leads(ws_all, ordered)
+    overview = wb.active
+    assert overview is not None
+    overview.title = "Overview"
+    _write_overview(overview, ordered, title, info)
+    _write_leads(wb.create_sheet("All leads"), ordered)
     _write_leads(wb.create_sheet("Pay stated"), [lead for lead in ordered if lead.pay_stated])
     _write_leads(
         wb.create_sheet("Pay not stated"), [lead for lead in ordered if not lead.pay_stated]
     )
-    _write_summary(wb.create_sheet("Summary"), ordered, title, generated or date.today())
-
+    if info.rejected is not None:
+        _write_rejected(wb.create_sheet("Filtered out"), info.rejected)
+    wb.active = 0
     wb.save(path)
     return path
 
 
-def _write_leads(ws: Worksheet, leads: list[Lead]) -> None:
-    for col, (name, width, _) in enumerate(COLUMNS, 1):
+# --- lead sheets ----------------------------------------------------------------
+
+
+def _header(ws: Worksheet, names: list[tuple[str, int]]) -> None:
+    for col, (name, width) in enumerate(names, 1):
         cell = ws.cell(row=1, column=col, value=name)
         cell.fill = HEADER_FILL
         cell.font = HEADER_FONT
+        cell.alignment = HEADER_ALIGN
         ws.column_dimensions[get_column_letter(col)].width = width
+    ws.row_dimensions[1].height = 30
+
+
+def _write_leads(ws: Worksheet, leads: list[Lead]) -> None:
+    _header(ws, [(c.name, c.width) for c in COLUMNS])
     ws.freeze_panes = "B2"
-    ws.auto_filter.ref = f"A1:{get_column_letter(len(COLUMNS))}{max(len(leads) + 1, 1)}"
+    last_col = get_column_letter(len(COLUMNS))
+    ws.auto_filter.ref = f"A1:{last_col}{max(len(leads) + 1, 2)}"
+
+    if not leads:
+        cell = ws.cell(row=2, column=1, value="No leads in this sheet for this run.")
+        cell.font = MUTED_FONT
+        return
 
     for row, lead in enumerate(leads, 2):
-        for col, (name, _, getter) in enumerate(COLUMNS, 1):
-            cell = ws.cell(row=row, column=col, value=getter(lead))
-            if name in WRAPPED:
-                cell.alignment = WRAP
-        link_cell = ws.cell(row=row, column=LINK_COLUMN)
-        link_cell.hyperlink = lead.best_url
-        link_cell.font = LINK_FONT
+        banded = row % 2 == 1
+        for col, column in enumerate(COLUMNS, 1):
+            cell = ws.cell(row=row, column=col, value=column.get(lead))  # type: ignore[arg-type]
+            cell.alignment = TOP
+            cell.border = RULE
+            if banded:
+                cell.fill = BAND_FILL
+            if column.kind == "wrap":
+                cell.alignment = TOP_WRAP
+            elif column.kind == "money":
+                cell.number_format = MONEY_EST if lead.pay_estimated else MONEY
+                cell.alignment = TOP_RIGHT
+            elif column.kind == "date":
+                cell.number_format = DATE
+            elif column.kind == "percent":
+                cell.number_format = PERCENT
+                cell.alignment = TOP_RIGHT
+            elif column.kind == "link":
+                cell.hyperlink = strip_tracking(lead.best_url)
+                cell.font = LINK_FONT
+            elif column.kind == "status":
+                fill, color = STATUS_STYLE[lead.link_status]
+                cell.fill = PatternFill(start_color=fill, end_color=fill, fill_type="solid")
+                cell.font = Font(color=color, bold=lead.link_status is not LinkStatus.OK)
+            if column.name == "Pay as stated" and not lead.pay_text:
+                cell.value = "Not stated"
+                cell.font = MUTED_FONT
 
 
-def _write_summary(ws: Worksheet, leads: list[Lead], title: str, generated: date) -> None:
-    bold = Font(bold=True)
+# --- overview -------------------------------------------------------------------
+
+
+class _Sheet:
+    """Tiny helper for writing label/value blocks top to bottom."""
+
+    def __init__(self, ws: Worksheet) -> None:
+        self.ws = ws
+        self.row = 1
+
+    def section(self, title: str, *headers: str) -> None:
+        self.row += 1
+        for col, text in enumerate((title, *headers), 1):
+            cell = self.ws.cell(row=self.row, column=col, value=text)
+            cell.font = Font(bold=True, color=NAVY)
+            cell.fill = SECTION_FILL
+        for col in range(len(headers) + 2, 5):
+            self.ws.cell(row=self.row, column=col).fill = SECTION_FILL
+        self.row += 1
+
+    def line(self, *values: object, muted: bool = False, number_format: str | None = None) -> None:
+        for col, value in enumerate(values, 1):
+            cell = self.ws.cell(row=self.row, column=col, value=value)  # type: ignore[arg-type]
+            # Only the wide last column wraps; shorter values spill right like Excel text.
+            cell.alignment = TOP_WRAP if col == 4 else TOP
+            if muted:
+                cell.font = MUTED_FONT
+            if number_format and isinstance(value, int | float):
+                cell.number_format = number_format
+        self.row += 1
+
+
+def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo) -> None:
+    ws.column_dimensions["A"].width = 42
+    ws.column_dimensions["B"].width = 14
+    ws.column_dimensions["C"].width = 21
+    ws.column_dimensions["D"].width = 64
+    ws.sheet_view.showGridLines = False
+
+    out = _Sheet(ws)
     ws["A1"] = title
-    ws["A1"].font = Font(bold=True, size=14)
-    ws["A2"] = f"Generated {generated.isoformat()}"
-    ws["A3"] = "Leads"
-    ws["B3"] = len(leads)
-    ws["A4"] = "Pay stated"
-    ws["B4"] = sum(1 for lead in leads if lead.pay_stated)
+    ws["A1"].font = Font(bold=True, size=16, color=NAVY)
+    out.row = 2
+    generated = info.generated or datetime.now(UTC)
+    stamp = (
+        generated.strftime("%Y-%m-%d %H:%M UTC")
+        if isinstance(generated, datetime)
+        else generated.isoformat()
+    )
+    pay_stated = sum(1 for lead in leads if lead.pay_stated)
+    out.line(
+        f"Generated {stamp}. {len(leads)} lead{'s' if len(leads) != 1 else ''}, "
+        f"{pay_stated} with stated pay. See the 'All leads' sheet.",
+        muted=True,
+    )
 
-    row = 6
-    for heading, counts in (
-        ("By type", Counter(lead.lead_type.label for lead in leads)),
-        ("By source", Counter(lead.source for lead in leads)),
-        ("Top organizations", Counter(lead.organization for lead in leads)),
-    ):
-        ws.cell(row=row, column=1, value=heading).font = bold
-        row += 1
-        for name, count in counts.most_common(15):
-            ws.cell(row=row, column=1, value=name)
-            ws.cell(row=row, column=2, value=count)
-            row += 1
-        row += 1
+    config, summary = info.config, info.summary
+    if config is not None:
+        c = config.criteria
+        out.section("Criteria")
+        rate = f"${c.min_hourly_rate:,.0f}/hr" if c.min_hourly_rate is not None else "any"
+        out.line("Minimum pay", rate)
+        out.line("Leads with no stated pay", "kept" if c.include_unknown_pay else "dropped")
+        out.line("Remote only", "yes" if c.remote_only else "no")
+        all_types = set(c.lead_types) == set(LeadType) or not c.lead_types
+        out.line("Lead types", "any" if all_types else ", ".join(t.label for t in c.lead_types))
+        out.line("Looked back", f"{c.lookback_days} days")
+        out.line("Minimum confidence", c.min_confidence, number_format=PERCENT)
+        if c.include_keywords:
+            out.line("Must mention one of", ", ".join(c.include_keywords))
+        if c.exclude_keywords:
+            out.line("Skip if it mentions", ", ".join(c.exclude_keywords))
+        out.line("Model", config.llm.label)
 
-    ws.column_dimensions["A"].width = 40
-    ws.column_dimensions["B"].width = 10
+    if summary is not None:
+        out.section("Funnel", "Count", "Dropped")
+        steps = [
+            ("Collected from sources", summary.raw_leads),
+            ("After keyword, date and duplicate filter", summary.after_prefilter),
+            ("Not seen in an earlier run", summary.after_seen_filter),
+            ("Opportunities the model found", summary.extracted),
+            ("Meet your criteria", summary.after_criteria),
+            ("After de-duplication", summary.after_dedupe),
+            ("After link check (kept)", summary.after_validation),
+        ]
+        previous: int | None = None
+        for label, count in steps:
+            dropped = None if previous is None else max(previous - count, 0) or None
+            # The model can find several leads in one roundup post, so the count can rise.
+            out.line(label, count, -dropped if dropped else None)
+            previous = count
+        if summary.after_validation:
+            out.line(
+                "Link check detail",
+                f"{summary.link_ok} OK",
+                f"{summary.link_flagged} flagged",
+                muted=True,
+            )
+        if summary.llm_input_tokens:
+            out.line(
+                "LLM tokens",
+                f"{summary.llm_input_tokens:,} in",
+                f"{summary.llm_output_tokens:,} out",
+                muted=True,
+            )
+
+        if summary.source_stats:
+            out.section("Sources", "Items", "Older than lookback", "Status")
+            for name, stats in summary.source_stats.items():
+                status = stats.error or ("OK" if stats.leads else "OK, nothing new")
+                out.line(name, stats.leads, stats.too_old or "", status)
+
+    if leads:
+        out.section("Leads by type", "Leads")
+        for name, count in Counter(lead.lead_type.label for lead in leads).most_common():
+            out.line(name, count)
+        out.section("Leads by source", "Leads")
+        for name, count in Counter(lead.source for lead in leads).most_common():
+            out.line(name, count)
+
+    if summary is not None and summary.errors:
+        out.section("Problems")
+        for error in summary.errors:
+            out.line(error)
+
+
+# --- filtered out ----------------------------------------------------------------
+
+STAGE_ORDER = ["keywords", "duplicate", "model", "criteria", "link check"]
+
+
+def _write_rejected(ws: Worksheet, rejected: list[Rejection]) -> None:
+    columns = [
+        ("Stage", 12),
+        ("Reason", 48),
+        ("Title", 40),
+        ("Organization", 22),
+        ("Source", 24),
+        ("Link", 14),
+    ]
+    _header(ws, columns)
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = f"A1:F{max(len(rejected) + 1, 2)}"
+    if not rejected:
+        ws.cell(row=2, column=1, value="Nothing was filtered out.").font = MUTED_FONT
+        return
+
+    def order(r: Rejection) -> tuple[int, str]:
+        stage = STAGE_ORDER.index(r.stage) if r.stage in STAGE_ORDER else len(STAGE_ORDER)
+        return (stage, r.title.lower())
+
+    for row, item in enumerate(sorted(rejected, key=order), 2):
+        values = [item.stage.capitalize(), item.reason, item.title, item.organization, item.source]
+        for col, value in enumerate(values, 1):
+            cell = ws.cell(row=row, column=col, value=value)
+            cell.alignment = TOP_WRAP
+            cell.border = RULE
+            if row % 2 == 1:
+                cell.fill = BAND_FILL
+        link = ws.cell(row=row, column=6, value="Open" if item.url else "")
+        link.alignment = TOP
+        link.border = RULE
+        if row % 2 == 1:
+            link.fill = BAND_FILL
+        if item.url:
+            link.hyperlink = strip_tracking(item.url)
+            link.font = LINK_FONT

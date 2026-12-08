@@ -9,8 +9,9 @@ from urllib.parse import urlsplit
 import httpx
 
 from leadhunter.config import ValidationSettings
-from leadhunter.http import PoliteClient, RobotsDisallowed
-from leadhunter.models import Lead, LinkStatus
+from leadhunter.filters import lead_rejection
+from leadhunter.http import HostUnreachable, PoliteClient, RobotsDisallowed
+from leadhunter.models import Lead, LinkStatus, Rejection
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,10 @@ BLOCKED_STATUSES = {401, 403, 429}
 
 
 async def validate_leads(
-    leads: list[Lead], client: PoliteClient, settings: ValidationSettings
+    leads: list[Lead],
+    client: PoliteClient,
+    settings: ValidationSettings,
+    rejected: list[Rejection] | None = None,
 ) -> list[Lead]:
     """Return the leads worth keeping, each with ``link_status`` filled in.
 
@@ -29,39 +33,46 @@ async def validate_leads(
     robots.txt told us not to fetch.
     """
     results = await asyncio.gather(*(_check(lead, client, settings) for lead in leads))
-    kept = [lead for lead, keep in results if keep]
+    kept = [lead for lead, reason in results if reason is None]
+    if rejected is not None:
+        rejected.extend(
+            lead_rejection(lead, "link check", reason) for lead, reason in results if reason
+        )
     logger.info("Link check: kept %d of %d", len(kept), len(leads))
     return kept
 
 
 async def _check(
     lead: Lead, client: PoliteClient, settings: ValidationSettings
-) -> tuple[Lead, bool]:
+) -> tuple[Lead, str | None]:
+    """Return the lead and a reason to drop it, or None to keep it."""
     url = lead.best_url
+    if not url.startswith(("http://", "https://")):
+        return lead, f"not a full URL: {url[:60]!r}"
     try:
         response = await client.get(url)
     except RobotsDisallowed:
         lead.link_status = LinkStatus.ROBOTS
-        return lead, True
-    except httpx.TimeoutException:
+        return lead, None
+    except (httpx.TimeoutException, HostUnreachable):
         lead.link_status = LinkStatus.UNVERIFIED
-        return lead, True
-    except httpx.HTTPError as exc:
+        return lead, None
+    except (httpx.HTTPError, ValueError) as exc:
         logger.debug("Dropping %s: %s", url, exc)
-        return lead, False
+        return lead, f"link failed: {type(exc).__name__}"
 
     if response.status_code in BLOCKED_STATUSES or response.status_code >= 500:
         lead.link_status = LinkStatus.UNVERIFIED
-        return lead, True
+        return lead, None
     if response.status_code >= 400:
         logger.debug("Dropping %s: HTTP %s", url, response.status_code)
-        return lead, False
+        return lead, f"dead link (HTTP {response.status_code})"
     if is_generic_page(str(response.url), settings.generic_paths):
         logger.debug("Dropping %s: lands on generic page %s", url, response.url)
-        return lead, False
+        return lead, f"link redirects to a generic page ({response.url.path})"
 
     lead.link_status = LinkStatus.OK
-    return lead, True
+    return lead, None
 
 
 def is_generic_page(url: str, generic_paths: list[str]) -> bool:

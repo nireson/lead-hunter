@@ -14,11 +14,14 @@ from leadhunter.extract import (
     ClaudeExtractor,
     Extraction,
     ExtractionAborted,
+    OpenAICompatExtractor,
     ReplayExtractor,
     extraction_to_lead,
+    normalize_pay,
     parse_results,
 )
-from leadhunter.models import LeadType
+from leadhunter.extract import make_extractor as make_llm_extractor
+from leadhunter.models import Lead, LeadType
 
 RECORDED = (FIXTURES / "claude_response.json").read_text()
 
@@ -82,7 +85,8 @@ async def test_request_uses_haiku_structured_output_and_profile() -> None:
     assert call["model"] == "claude-haiku-5-5"
     assert call["output_config"]["format"] == {"type": "json_schema", "schema": OUTPUT_SCHEMA}
     assert "Remote Python contracts." in call["system"]
-    assert "$75/hour" in call["system"]
+    # pay and remote thresholds are applied in code, so they stay out of the prompt
+    assert "$75" not in call["system"]
     user = call["messages"][0]["content"]
     assert user.startswith("Today is 2026-11-20.")
     # the date lives in the user turn so the system prompt stays cacheable
@@ -96,31 +100,194 @@ async def test_batches_by_configured_size() -> None:
     assert len(messages.calls) == 3
 
 
-async def test_refusal_and_truncation_yield_no_leads() -> None:
+async def test_refusal_and_truncation_are_failures_not_silent_drops() -> None:
     for reason in ("refusal", "max_tokens"):
         messages = FakeMessages([RECORDED], stop_reason=reason)
-        assert await make_extractor(messages).extract(hn_leads()) == []
+        extractor = make_extractor(messages, batch_size=1)
+        assert await extractor.extract(hn_leads()[:1]) == []
+        assert len(extractor.failures) == 1
+        assert extractor.processed == []  # so the seen cache retries them next run
+
+
+async def test_truncated_batch_is_split_and_retried() -> None:
+    one = json.loads(RECORDED)
+    one["results"] = one["results"][:1]
+
+    class Truncating(FakeMessages):
+        async def create(self, **kwargs: Any) -> SimpleNamespace:
+            reply = await super().create(**kwargs)
+            if "Describe these 2 items" in kwargs["messages"][0]["content"]:
+                reply.stop_reason = "max_tokens"
+            return reply
+
+    messages = Truncating([json.dumps(one)])
+    extractor = make_extractor(messages)
+    leads = await extractor.extract(hn_leads())
+    assert len(messages.calls) == 3  # the pair, then each half
+    assert len(extractor.processed) == 2
+    assert extractor.failures == []
+    assert len(leads) == 2
 
 
 def test_parse_results_tolerates_bad_output() -> None:
     leads = hn_leads()
-    assert parse_results("not json", leads) == []
+    assert parse_results("not json", leads).valid is False
     payload = json.loads(RECORDED)
     payload["results"][0]["index"] = 99  # out of range
     payload["results"].append({"index": 0, "confidence": "high"})  # malformed
-    assert parse_results(json.dumps(payload), leads) == []
+    parsed = parse_results(json.dumps(payload), leads)
+    assert parsed.leads == []
+    reasons = {r.reason for r in parsed.rejected}
+    assert "the model returned no result for this item" in reasons
 
 
-def test_unknown_organization_is_dropped() -> None:
+def test_roundup_post_can_yield_several_leads() -> None:
+    first = json.loads(RECORDED)["results"][0]
+    second = dict(first, title="Second call", organization="Other Org", url="https://o.example/x")
+    parsed = parse_results(json.dumps({"results": [first, second]}), hn_leads()[:1])
+    assert [lead.organization for lead in parsed.leads] == ["Example Logistics", "Other Org"]
+
+
+def test_unknown_organization_is_kept_and_labeled() -> None:
     item = Extraction(is_opportunity=True, title="Writer", organization="Unknown", url="x")
-    assert extraction_to_lead(item, make_raw()) is None
+    result = extraction_to_lead(item, make_raw())
+    assert isinstance(result, Lead)
+    assert result.organization == "(not named in post)"
 
 
 def test_confidence_is_clamped() -> None:
     item = Extraction(is_opportunity=True, title="W", organization="Org", confidence=3)
     lead = extraction_to_lead(item, make_raw())
-    assert lead is not None and lead.confidence == 1.0
+    assert isinstance(lead, Lead) and lead.confidence == 1.0
     assert lead.url == make_raw().url  # falls back to the source URL
+
+
+@pytest.mark.parametrize(
+    ("unit", "low", "high", "extra", "expected", "estimated"),
+    [
+        ("year", 95000, 120000, {}, (45.67, 57.69), False),
+        ("month", 5000, 9500, {}, (28.85, 54.81), False),
+        ("day", 400, 400, {}, (50.0, 50.0), False),
+        ("hour", 90, 120, {}, (90.0, 120.0), False),
+        ("word", 1.5, 1.5, {"est_words_per_piece": 2000, "est_hours_per_piece": 36},
+         (83.33, 83.33), True),
+        ("piece", 600, 600, {"est_hours_per_piece": 8}, (75.0, 75.0), True),
+    ],
+)  # fmt: skip
+def test_pay_is_converted_in_code(
+    unit: str, low: float, high: float, extra: dict, expected: tuple, estimated: bool
+) -> None:
+    item = Extraction(
+        is_opportunity=True,
+        title="Job",
+        organization="Org",
+        pay_text="as stated",
+        pay_min=low,
+        pay_max=high,
+        pay_unit=unit,
+        **extra,
+    )
+    pay = normalize_pay(item)
+    assert pay.stated
+    assert (round(pay.hourly_min or 0, 2), round(pay.hourly_max or 0, 2)) == expected
+    assert pay.estimated is estimated
+
+
+def test_per_piece_pay_without_hours_uses_labeled_default() -> None:
+    item = Extraction(is_opportunity=True, pay_min=1.5, pay_max=1.5, pay_unit="word")
+    pay = normalize_pay(item)
+    assert pay.estimated and pay.hourly_min == 1.5 * 1000 / 8
+    assert pay.basis is not None and "default estimate" in pay.basis
+
+
+def test_pay_in_other_currency_is_not_converted() -> None:
+    item = Extraction(
+        is_opportunity=True, pay_min=50000, pay_max=60000, pay_unit="year", pay_currency="EUR"
+    )
+    pay = normalize_pay(item)
+    assert pay.stated and pay.hourly_min is None
+    assert pay.basis == "EUR; not converted"
+
+
+def test_no_pay_means_no_pay_text() -> None:
+    item = Extraction(is_opportunity=True, title="J", organization="O", pay_text="Not stated")
+    lead = extraction_to_lead(item, make_raw())
+    assert isinstance(lead, Lead)
+    assert lead.pay_stated is False and lead.pay_text is None
+
+
+def test_missing_api_key_is_a_clear_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(ExtractionAborted, match="ANTHROPIC_API_KEY is not set"):
+        ClaudeExtractor(LLMSettings(), Profile(), Criteria())
+
+
+def _openai_reply(content: str, finish: str = "stop") -> dict[str, Any]:
+    return {
+        "choices": [
+            {"message": {"role": "assistant", "content": content}, "finish_reason": finish}
+        ],
+        "usage": {"prompt_tokens": 700, "completion_tokens": 200},
+    }
+
+
+async def test_openai_compatible_backend_round_trip() -> None:
+    import httpx
+
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["body"] = json.loads(request.content)
+        seen["auth"] = request.headers.get("authorization")
+        return httpx.Response(200, json=_openai_reply(RECORDED))
+
+    settings = LLMSettings(
+        provider="openai",
+        model="qwen3.5:9b",
+        base_url="http://localhost:11434/v1/",
+        reasoning_effort="none",
+    )
+    extractor = make_llm_extractor(settings, Profile(), Criteria(), today=date(2026, 11, 20))
+    assert isinstance(extractor, OpenAICompatExtractor)
+    extractor.transport = httpx.MockTransport(handler)
+    leads = await extractor.extract(hn_leads())
+
+    assert seen["url"] == "http://localhost:11434/v1/chat/completions"
+    assert seen["auth"] is None  # Ollama needs no key
+    body = seen["body"]
+    assert body["model"] == "qwen3.5:9b"
+    assert body["reasoning_effort"] == "none"
+    assert body["response_format"]["json_schema"]["schema"] == OUTPUT_SCHEMA
+    assert [lead.organization for lead in leads] == ["Example Logistics"]
+    assert extractor.input_tokens == 700
+
+
+async def test_openai_compatible_unknown_model_aborts() -> None:
+    import httpx
+
+    settings = LLMSettings(provider="openai", model="nope", base_url="http://localhost:1/v1")
+    extractor = OpenAICompatExtractor(
+        settings,
+        Profile(),
+        transport=httpx.MockTransport(lambda r: httpx.Response(404, json={"error": "x"})),
+    )
+    with pytest.raises(ExtractionAborted, match="ollama pull nope"):
+        await extractor.extract(hn_leads())
+
+
+async def test_openai_compatible_server_error_is_recorded() -> None:
+    import httpx
+
+    settings = LLMSettings(provider="openai", model="m", base_url="http://localhost:1/v1")
+    extractor = OpenAICompatExtractor(
+        settings,
+        Profile(),
+        transport=httpx.MockTransport(lambda r: httpx.Response(500, text="boom")),
+    )
+    assert await extractor.extract(hn_leads()) == []
+    assert extractor.failures and "HTTP 500" in extractor.failures[0]
+    assert extractor.processed == []
 
 
 async def test_replay_extractor_uses_recordings_by_url() -> None:
@@ -202,3 +369,17 @@ async def test_auth_and_model_errors_abort_the_run(status: int) -> None:
 async def test_server_errors_skip_the_batch() -> None:
     extractor = ClaudeExtractor(LLMSettings(), Profile(), Criteria(), client=_sdk_returning(500))
     assert await extractor.extract(hn_leads()) == []
+
+
+@pytest.mark.parametrize("org", ["Unnamed Organization", "Respected University (Unnamed)", "N/A"])
+def test_placeholder_organizations_are_not_shown_as_names(org: str) -> None:
+    item = Extraction(is_opportunity=True, title="Grant", organization=org)
+    lead = extraction_to_lead(item, make_raw())
+    assert isinstance(lead, Lead) and lead.organization == "(not named in post)"
+
+
+def test_relative_urls_fall_back_to_source() -> None:
+    item = Extraction(is_opportunity=True, title="J", organization="O", url="/jobs/1", apply_url="")
+    lead = extraction_to_lead(item, make_raw())
+    assert isinstance(lead, Lead)
+    assert lead.best_url == make_raw().url

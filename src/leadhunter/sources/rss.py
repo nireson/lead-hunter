@@ -13,13 +13,36 @@ from leadhunter.models import RawLead
 from leadhunter.text import html_links, html_to_text
 
 
-async def collect(name: str, url: str, client: PoliteClient, cutoff: datetime) -> list[RawLead]:
+async def collect(
+    name: str,
+    url: str,
+    client: PoliteClient,
+    cutoff: datetime,
+    *,
+    limit: int | None = None,
+    roundup: bool = False,
+    stats: dict[str, int] | None = None,
+) -> list[RawLead]:
     response = await client.get(url)
     response.raise_for_status()
-    return parse_feed(response.text, name, cutoff)
+    content_type = response.headers.get("content-type", "")
+    if "html" in content_type and "<rss" not in response.text[:2000]:
+        raise ValueError(f"{url} returned an HTML page, not an RSS/Atom feed")
+    leads = parse_feed(response.text, name, cutoff, stats=stats, roundup=roundup)
+    leads.sort(key=lambda lead: lead.published_at or cutoff, reverse=True)
+    for lead in leads:
+        lead.roundup = roundup
+    return leads[:limit] if limit else leads
 
 
-def parse_feed(body: str, source_name: str, cutoff: datetime) -> list[RawLead]:
+def parse_feed(
+    body: str,
+    source_name: str,
+    cutoff: datetime,
+    *,
+    stats: dict[str, int] | None = None,
+    roundup: bool = False,
+) -> list[RawLead]:
     feed = feedparser.parse(body)
     if feed.bozo and not feed.entries:
         raise ValueError(f"could not parse feed: {feed.bozo_exception}")
@@ -28,12 +51,14 @@ def parse_feed(body: str, source_name: str, cutoff: datetime) -> list[RawLead]:
     for entry in feed.entries:
         published = entry_datetime(entry)
         if published is not None and published < cutoff:
+            if stats is not None:
+                stats["too_old"] = stats.get("too_old", 0) + 1
             continue
 
         title = str(entry.get("title", "")).strip()
         content = entry.get("content") or []
         body_html = content[0].get("value", "") if content else entry.get("summary", "")
-        body_text = html_to_text(str(body_html))
+        body_text = html_to_text(str(body_html), keep_links=roundup)
         text = f"{title}\n\n{body_text}".strip()
         link = str(entry.get("link", "")).strip()
         if not text or not link:

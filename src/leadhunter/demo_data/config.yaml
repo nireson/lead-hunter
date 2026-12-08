@@ -2,7 +2,7 @@
 # served from local fixtures (see routes.json), so the demo needs no network
 # and no API key. All organizations and postings are fictional.
 profile:
-  name: Remote journalism leads (demo)
+  name: Journalism leads (demo)
   description: |
     Well-paid remote journalism and journalism-adjacent work: staff reporting and
     editing roles, freelance assignments, calls for pitches, audio and data work.
@@ -34,6 +34,7 @@ sources:
   - type: substack
     name: "Substack: pitchdesk"
     publication: pitchdesk-example
+    roundup: true   # one newsletter issue lists several calls for pitches
   - type: mastodon
     name: "Mastodon #journojobs"
     instance: social.example.net

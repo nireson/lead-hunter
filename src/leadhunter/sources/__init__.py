@@ -11,6 +11,8 @@ import logging
 import time
 from datetime import datetime
 
+import httpx
+
 from leadhunter.config import (
     HackerNewsSource,
     MastodonSource,
@@ -18,7 +20,7 @@ from leadhunter.config import (
     SourceConfig,
     SubstackSource,
 )
-from leadhunter.http import PoliteClient
+from leadhunter.http import HostUnreachable, PoliteClient, RobotsDisallowed
 from leadhunter.models import RawLead, SourceResult
 from leadhunter.sources import hackernews, mastodon, rss
 
@@ -32,20 +34,44 @@ async def collect_from(
     name = source.display_name
     started = time.monotonic()
     result = SourceResult(source=name)
+    stats: dict[str, int] = {}
     try:
         leads: list[RawLead]
         if isinstance(source, RSSSource | SubstackSource):
-            leads = await rss.collect(name, source.url, client, cutoff)
+            leads = await rss.collect(
+                name,
+                source.url,
+                client,
+                cutoff,
+                limit=source.limit,
+                roundup=source.roundup,
+                stats=stats,
+            )
         elif isinstance(source, MastodonSource):
-            leads = await mastodon.collect(source, client, cutoff)
+            leads = await mastodon.collect(source, client, cutoff, stats=stats)
         elif isinstance(source, HackerNewsSource):
-            leads = await hackernews.collect(source, client, cutoff)
+            leads = await hackernews.collect(source, client, cutoff, stats=stats)
         else:  # pragma: no cover - the config union makes this unreachable
             raise TypeError(f"Unknown source type: {type(source).__name__}")
         result.leads = leads
     except Exception as exc:  # one bad source must not sink the run
-        logger.warning("Source %s failed: %s", name, exc)
-        result.errors.append(f"{name}: {exc}")
+        result.errors.append(f"{name}: {describe_error(exc)}")
+        logger.debug("Source %s failed", name, exc_info=True)
+    result.too_old = stats.get("too_old", 0)
     result.seconds = time.monotonic() - started
-    logger.info("%s: %d leads in %.1fs", name, len(result.leads), result.seconds)
+    noun = "item" if len(result.leads) == 1 else "items"
+    logger.info("%s: %d %s in %.1fs", name, len(result.leads), noun, result.seconds)
     return result
+
+
+def describe_error(exc: Exception) -> str:
+    """A one-line explanation of why a source failed."""
+    if isinstance(exc, RobotsDisallowed | HostUnreachable):
+        return str(exc)
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code} from {exc.request.url}"
+    if isinstance(exc, httpx.TimeoutException):
+        return f"timed out fetching {exc.request.url}"
+    if isinstance(exc, httpx.HTTPError):
+        return f"{type(exc).__name__}: {exc}"
+    return str(exc) or type(exc).__name__

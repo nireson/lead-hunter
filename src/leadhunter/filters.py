@@ -13,7 +13,8 @@ from datetime import datetime
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from leadhunter.config import Criteria
-from leadhunter.models import Lead, RawLead, RemoteStatus
+from leadhunter.models import NOT_NAMED, Lead, RawLead, Rejection, RemoteStatus
+from leadhunter.text import find_urls, split_text
 
 TRACKING_PARAMS = re.compile(r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid)$", re.I)
 
@@ -21,21 +22,37 @@ TRACKING_PARAMS = re.compile(r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid)$", re.I)
 # --- before the LLM ------------------------------------------------------------
 
 
-def prefilter(leads: Iterable[RawLead], criteria: Criteria, cutoff: datetime) -> list[RawLead]:
+def prefilter(
+    leads: Iterable[RawLead],
+    criteria: Criteria,
+    cutoff: datetime,
+    rejected: list[Rejection] | None = None,
+) -> list[RawLead]:
     """Drop old leads and apply include/exclude keywords. Cheap, so it runs first."""
     include = keyword_pattern(criteria.include_keywords)
     exclude = keyword_pattern(criteria.exclude_keywords)
     kept: list[RawLead] = []
     for lead in leads:
-        if lead.published_at is not None and lead.published_at < cutoff:
-            continue
+        reason = None
         haystack = f"{lead.title or ''}\n{lead.text}"
-        if include is not None and not include.search(haystack):
-            continue
-        if exclude is not None and exclude.search(haystack):
-            continue
-        kept.append(lead)
+        if lead.published_at is not None and lead.published_at < cutoff:
+            reason = f"posted {lead.published_at.date()}, before the lookback window"
+        elif include is not None and not include.search(haystack):
+            reason = "none of include_keywords appear"
+        elif exclude is not None and not lead.roundup and (match := exclude.search(haystack)):
+            # Roundups list dozens of items; one "volunteer" call shouldn't sink the rest.
+            # Their leads are checked against exclude_keywords after extraction instead.
+            reason = f"contains excluded keyword '{match.group(0)}'"
+        if reason is None:
+            kept.append(lead)
+        elif rejected is not None:
+            rejected.append(_raw_rejection(lead, "keywords", reason))
     return kept
+
+
+def _raw_rejection(lead: RawLead, stage: str, reason: str) -> Rejection:
+    title = lead.title or lead.text.split("\n", 1)[0][:80]
+    return Rejection(stage=stage, reason=reason, title=title, source=lead.source, url=lead.url)
 
 
 def keyword_pattern(keywords: list[str]) -> re.Pattern[str] | None:
@@ -47,16 +64,52 @@ def keyword_pattern(keywords: list[str]) -> re.Pattern[str] | None:
     return re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.IGNORECASE)
 
 
-def dedupe_raw(leads: Iterable[RawLead]) -> list[RawLead]:
-    """Collapse the same item seen via several feeds (e.g. sister job boards)."""
+def dedupe_raw(leads: Iterable[RawLead], rejected: list[Rejection] | None = None) -> list[RawLead]:
+    """Collapse the same item seen via several feeds (e.g. sister job boards).
+
+    Feed items are also matched on their title within a source, which catches
+    boards that re-post the same job under a new URL (``.../job-name-1``).
+    """
     seen: set[str] = set()
     unique: list[RawLead] = []
     for lead in leads:
-        key = normalize_url(lead.url)
-        if key not in seen:
-            seen.add(key)
-            unique.append(lead)
+        keys = {normalize_url(lead.url)}
+        if lead.source_type == "rss" and lead.title:
+            keys.add(f"{lead.source}|{_squash(lead.title)}")
+        if keys & seen:
+            if rejected is not None:
+                rejected.append(_raw_rejection(lead, "duplicate", "same posting seen in a feed"))
+            continue
+        seen |= keys
+        unique.append(lead)
     return unique
+
+
+def split_roundups(leads: Iterable[RawLead], chunk_chars: int) -> list[RawLead]:
+    """Split long roundup posts into parts the model can read and answer in one go.
+
+    A weekly newsletter can list a hundred calls for pitches. Sent whole, the
+    text would be cut off and the reply would overflow max_tokens, so each
+    part goes to the model separately and every item in it becomes a lead.
+    """
+    out: list[RawLead] = []
+    for lead in leads:
+        parts = split_text(lead.text, chunk_chars) if lead.roundup else [lead.text]
+        if len(parts) == 1:
+            out.append(lead)
+            continue
+        for i, part in enumerate(parts, 1):
+            out.append(
+                lead.model_copy(
+                    update={
+                        "text": f"(Part {i} of {len(parts)} of this post)\n\n{part}",
+                        "extra_urls": find_urls(part)[:40],
+                        "part_of": lead.fingerprint,
+                        "part_total": len(parts),
+                    }
+                )
+            )
+    return out
 
 
 # --- after the LLM -------------------------------------------------------------
@@ -64,6 +117,10 @@ def dedupe_raw(leads: Iterable[RawLead]) -> list[RawLead]:
 
 def meets_criteria(lead: Lead, criteria: Criteria) -> tuple[bool, str]:
     """Return (keep, reason). The reason is useful in logs and tests."""
+    exclude = keyword_pattern(criteria.exclude_keywords)
+    text = f"{lead.title}\n{lead.summary}\n{lead.pay_text or ''}"
+    if exclude is not None and (match := exclude.search(text)):
+        return False, f"contains excluded keyword '{match.group(0)}'"
     if lead.confidence < criteria.min_confidence:
         return False, f"confidence {lead.confidence:.2f} < {criteria.min_confidence}"
     if criteria.lead_types and lead.lead_type not in criteria.lead_types:
@@ -81,22 +138,45 @@ def meets_criteria(lead: Lead, criteria: Criteria) -> tuple[bool, str]:
     return True, "ok"
 
 
-def dedupe_leads(leads: Iterable[Lead]) -> list[Lead]:
+def dedupe_leads(leads: Iterable[Lead], rejected: list[Rejection] | None = None) -> list[Lead]:
     """Merge leads that point at the same posting, keeping the most confident copy."""
     best: dict[str, Lead] = {}
     order: list[str] = []
     by_url: dict[str, str] = {}
     for lead in leads:
         url_key = normalize_url(lead.best_url)
-        key = by_url.get(url_key) or identity_key(lead)
+        # Two "Editor" posts from unnamed employers are different jobs: match those by URL.
+        fallback = url_key if lead.organization == NOT_NAMED else identity_key(lead)
+        key = by_url.get(url_key) or fallback
         existing = best.get(key)
         if existing is None:
             order.append(key)
             best[key] = lead
-        elif lead.confidence > existing.confidence:
-            best[key] = lead
+        else:
+            keep, drop = (
+                (lead, existing)
+                if lead.confidence > existing.confidence
+                else (
+                    existing,
+                    lead,
+                )
+            )
+            best[key] = keep
+            if rejected is not None:
+                rejected.append(lead_rejection(drop, "duplicate", f"same as {keep.source} copy"))
         by_url[url_key] = key
     return [best[k] for k in order]
+
+
+def lead_rejection(lead: Lead, stage: str, reason: str) -> Rejection:
+    return Rejection(
+        stage=stage,
+        reason=reason,
+        title=lead.title,
+        organization=lead.organization,
+        source=lead.source,
+        url=lead.best_url,
+    )
 
 
 def identity_key(lead: Lead) -> str:
@@ -112,6 +192,18 @@ def normalize_url(url: str) -> str:
     path = parts.path.rstrip("/")
     host = parts.netloc.lower().removeprefix("www.")
     return urlunsplit((parts.scheme.lower() or "https", host, path, query, ""))
+
+
+def strip_tracking(url: str) -> str:
+    """Remove utm_* and similar tracking parameters, leaving the URL otherwise intact."""
+    parts = urlsplit(url.strip())
+    if not parts.query:
+        return url.strip()
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    kept = [(k, v) for k, v in pairs if not TRACKING_PARAMS.match(k)]
+    if len(kept) == len(pairs):
+        return url.strip()
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(kept), parts.fragment))
 
 
 def _squash(value: str) -> str:

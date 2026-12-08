@@ -20,6 +20,8 @@ class LeadType(StrEnum):
     CONTRACT = "contract"
     CALL_FOR_PITCHES = "call_for_pitches"
     FELLOWSHIP = "fellowship"
+    RFP = "rfp"
+    GRANT = "grant"
     OTHER = "other"
 
     @property
@@ -31,6 +33,7 @@ _LEAD_TYPE_LABELS = {
     "fulltime": "Full-time",
     "parttime": "Part-time",
     "call_for_pitches": "Call for pitches",
+    "rfp": "RFP / bid",
 }
 
 
@@ -40,12 +43,44 @@ class RemoteStatus(StrEnum):
     ONSITE = "onsite"
     UNKNOWN = "unknown"
 
+    @property
+    def label(self) -> str:
+        return self.value.capitalize()
+
 
 class LinkStatus(StrEnum):
     OK = "ok"
-    UNVERIFIED = "unverified"  # site blocked us (401/403/429) or timed out
+    UNVERIFIED = "unverified"  # site blocked us (401/403/429), timed out, or returned 5xx
     ROBOTS = "robots_disallowed"  # robots.txt says don't fetch it, so we didn't
     NOT_CHECKED = "not_checked"
+
+    @property
+    def label(self) -> str:
+        return _LINK_LABELS[self.value]
+
+
+_LINK_LABELS = {
+    "ok": "OK",
+    "unverified": "Unverified",
+    "robots_disallowed": "Blocked by robots.txt",
+    "not_checked": "Not checked",
+}
+
+
+class PayUnit(StrEnum):
+    """How a stated amount is paid. Time-based units are converted to $/hr in code."""
+
+    HOUR = "hour"
+    DAY = "day"
+    WEEK = "week"
+    MONTH = "month"
+    YEAR = "year"
+    WORD = "word"
+    PIECE = "piece"  # per article, episode, project or other deliverable
+    UNKNOWN = "unknown"
+
+
+NOT_NAMED = "(not named in post)"
 
 
 def _utcnow() -> datetime:
@@ -64,6 +99,9 @@ class RawLead(BaseModel):
     published_at: datetime | None = None
     discovered_at: datetime = Field(default_factory=_utcnow)
     extra_urls: list[str] = Field(default_factory=list)
+    roundup: bool = False  # a post that lists many opportunities (newsletter roundup)
+    part_of: str | None = None  # parent fingerprint when a long roundup was split into parts
+    part_total: int | None = None
 
     @property
     def fingerprint(self) -> str:
@@ -81,9 +119,12 @@ class Lead(BaseModel):
     summary: str = ""
     url: str
     apply_url: str | None = None
-    pay_text: str | None = None
+    pay_text: str | None = None  # the pay wording quoted from the post
+    pay_unit: PayUnit = PayUnit.UNKNOWN
     pay_hourly_min: float | None = None
     pay_hourly_max: float | None = None
+    pay_estimated: bool = False  # True when $/hr depends on the model's guess at hours
+    pay_basis: str | None = None  # how $/hr was worked out, e.g. "salary / 2,080 h"
     pay_stated: bool = False
     remote: RemoteStatus = RemoteStatus.UNKNOWN
     location: str | None = None
@@ -103,13 +144,31 @@ class Lead(BaseModel):
         return self.apply_url or self.url
 
 
+class Rejection(BaseModel):
+    """A lead that was dropped, and why. Written to the 'Filtered out' sheet."""
+
+    stage: str  # keywords, model, criteria, duplicate, link check
+    reason: str
+    title: str
+    organization: str = ""
+    source: str = ""
+    url: str = ""
+
+
 class SourceResult(BaseModel):
     """What one source returned during a run."""
 
     source: str
     leads: list[RawLead] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
+    too_old: int = 0  # items the source had that were older than lookback_days
     seconds: float = 0.0
+
+
+class SourceStats(BaseModel):
+    leads: int = 0
+    too_old: int = 0
+    error: str | None = None
 
 
 class RunSummary(BaseModel):
@@ -123,7 +182,13 @@ class RunSummary(BaseModel):
     after_dedupe: int = 0
     after_validation: int = 0
     by_source: dict[str, int] = Field(default_factory=dict)
+    source_stats: dict[str, SourceStats] = Field(default_factory=dict)
     errors: list[str] = Field(default_factory=list)
+    failed_sources: int = 0
+    failed_batches: int = 0
+    llm_model: str | None = None
     llm_input_tokens: int = 0
     llm_output_tokens: int = 0
+    link_ok: int = 0
+    link_flagged: int = 0
     output_path: str | None = None

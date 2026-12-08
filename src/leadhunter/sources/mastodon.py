@@ -10,20 +10,34 @@ from leadhunter.models import RawLead
 from leadhunter.text import html_links, html_to_text
 
 
-async def collect(source: MastodonSource, client: PoliteClient, cutoff: datetime) -> list[RawLead]:
+async def collect(
+    source: MastodonSource,
+    client: PoliteClient,
+    cutoff: datetime,
+    *,
+    stats: dict[str, int] | None = None,
+) -> list[RawLead]:
     url = f"https://{source.instance}/api/v1/timelines/tag/{source.hashtag}"
     response = await client.get(url, params={"limit": source.limit})
     response.raise_for_status()
-    return parse_statuses(response.json(), source.display_name, cutoff)
+    return parse_statuses(response.json(), source.display_name, cutoff, stats=stats)
 
 
-def parse_statuses(statuses: list[dict], source_name: str, cutoff: datetime) -> list[RawLead]:
+def parse_statuses(
+    statuses: list[dict],
+    source_name: str,
+    cutoff: datetime,
+    *,
+    stats: dict[str, int] | None = None,
+) -> list[RawLead]:
     leads: list[RawLead] = []
     for status in statuses:
         if status.get("reblog"):
             status = status["reblog"]
         created = datetime.fromisoformat(str(status["created_at"]).replace("Z", "+00:00"))
         if created < cutoff:
+            if stats is not None:
+                stats["too_old"] = stats.get("too_old", 0) + 1
             continue
         html = str(status.get("content", ""))
         text = html_to_text(html)

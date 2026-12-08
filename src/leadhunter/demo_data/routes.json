@@ -12,5 +12,8 @@
   "https://careers.example-association.org/job/2003-science-writer": {"status": 404, "body": "gone"},
   "https://northwind-review.example.com/*": {"body": "<html><body>Pitch guidelines</body></html>"},
   "https://lantern-audio.example.com/*": {"body": "<html><body>Podcast producer</body></html>"},
+  "https://cedar-health.example.com/*": {"body": "<html><body>Write for us</body></html>"},
+  "https://atlas-travel.example.com/*": {"body": "<html><body>Pitch form</body></html>"},
+  "https://copperline.example.com/*": {"body": "<html><body>Contribute</body></html>"},
   "https://ledger-weekly.example.com/*": {"status": 403, "body": "bots not welcome"}
 }

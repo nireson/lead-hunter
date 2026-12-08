@@ -35,6 +35,13 @@ class RobotsDisallowed(Exception):
     """Raised when robots.txt asks us not to fetch a URL."""
 
 
+class HostUnreachable(Exception):
+    """Raised when a host's robots.txt couldn't be read (DNS, connection, 5xx).
+
+    RFC 9309 says to stay out in that case, so no request is made to the URL.
+    """
+
+
 def _origin(url: str) -> str:
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}".lower()
@@ -45,6 +52,7 @@ class _HostState:
         self.lock = asyncio.Lock()
         self.last_request: float | None = None
         self.robots: RobotFileParser | None = None
+        self.robots_problem: str | None = None
         self.robots_lock = asyncio.Lock()
 
 
@@ -87,7 +95,10 @@ class PoliteClient:
         """GET a URL politely. Raises RobotsDisallowed or httpx errors."""
         full_url = str(httpx.URL(url, params=params)) if params else url
         if not await self.allowed(full_url):
-            raise RobotsDisallowed(full_url)
+            problem = self._host(full_url).robots_problem
+            if problem:
+                raise HostUnreachable(f"{_origin(full_url)} unreachable ({problem}); skipped")
+            raise RobotsDisallowed(f"robots.txt on {_origin(full_url)} disallows {full_url}")
         return await self._request_with_retries(full_url)
 
     # -- internals ------------------------------------------------------------
@@ -150,17 +161,31 @@ class PoliteClient:
     async def _fetch_robots(self, url: str) -> RobotFileParser:
         robots_url = f"{_origin(url)}/robots.txt"
         parser = RobotFileParser(robots_url)
+        host = self._host(url)
         try:
             response = await self._spaced_get(robots_url)
         except httpx.HTTPError as exc:
-            logger.warning("Could not fetch %s (%s); treating host as off-limits", robots_url, exc)
+            logger.info("Could not fetch %s (%s); treating host as off-limits", robots_url, exc)
+            host.robots_problem = _short_error(exc)
             parser.disallow_all = True
             return parser
 
         if response.status_code >= 500:
+            host.robots_problem = f"robots.txt returned HTTP {response.status_code}"
             parser.disallow_all = True
         elif response.status_code >= 400:
             parser.allow_all = True
         else:
             parser.parse(response.text.splitlines())
         return parser
+
+
+def _short_error(exc: Exception) -> str:
+    text = str(exc).strip()
+    if isinstance(exc, httpx.ConnectError) and (
+        "nodename" in text or "Name or service" in text or "getaddrinfo" in text
+    ):
+        return "DNS lookup failed"
+    if isinstance(exc, httpx.TimeoutException):
+        return "timed out"
+    return f"{type(exc).__name__}: {text}" if text else type(exc).__name__

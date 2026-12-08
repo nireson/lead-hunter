@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import date
+import difflib
+from datetime import date, datetime
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from leadhunter.models import LeadType
 
@@ -15,7 +17,16 @@ DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_USER_AGENT = "lead-hunter/0.1 (polite RSS and API reader)"
 
 
-class Profile(BaseModel):
+class ConfigError(ValueError):
+    """A config file that can't be loaded, with a message meant for people, not tracebacks."""
+
+
+class _Strict(BaseModel):
+    # A typo such as `min_hourly_rte` must fail loudly instead of silently doing nothing.
+    model_config = ConfigDict(extra="forbid")
+
+
+class Profile(_Strict):
     name: str = "Lead search"
     description: str = Field(
         default="",
@@ -23,7 +34,7 @@ class Profile(BaseModel):
     )
 
 
-class Criteria(BaseModel):
+class Criteria(_Strict):
     lookback_days: int = Field(default=14, ge=1)
     include_keywords: list[str] = Field(
         default_factory=list,
@@ -32,7 +43,7 @@ class Criteria(BaseModel):
     exclude_keywords: list[str] = Field(default_factory=list)
     min_hourly_rate: float | None = Field(
         default=None,
-        description="Minimum USD/hour. The LLM normalizes salaries and per-piece rates.",
+        description="Minimum USD/hour. Salaries convert in code; per-piece rates are estimates.",
     )
     include_unknown_pay: bool = True
     remote_only: bool = False
@@ -40,14 +51,52 @@ class Criteria(BaseModel):
     min_confidence: float = Field(default=0.6, ge=0.0, le=1.0)
 
 
-class LLMSettings(BaseModel):
+class LLMSettings(_Strict):
+    provider: Literal["anthropic", "openai"] = Field(
+        default="anthropic",
+        description="anthropic (Claude) or openai (any OpenAI-compatible API, e.g. Ollama).",
+    )
     model: str = DEFAULT_MODEL
-    batch_size: int = Field(default=10, ge=1, le=50)
+    base_url: str | None = Field(
+        default=None,
+        description="For provider: openai. e.g. http://localhost:11434/v1 for Ollama.",
+    )
+    api_key_env: str | None = Field(
+        default=None,
+        description="Environment variable holding the API key. Defaults to ANTHROPIC_API_KEY "
+        "for anthropic; for openai no key is sent unless this is set.",
+    )
+    reasoning_effort: str | None = Field(
+        default=None,
+        description="Passed through to OpenAI-compatible APIs. 'none' turns off thinking "
+        "on local reasoning models, which is much faster for extraction.",
+    )
+    # Output runs to roughly 350 tokens per lead, so 20 leads stays well under max_tokens.
+    batch_size: int = Field(default=10, ge=1, le=20)
     max_chars_per_lead: int = Field(default=4000, ge=200)
+    max_chars_per_roundup: int = Field(
+        default=6000,
+        ge=1000,
+        description="Roundup posts longer than this are split into parts of this size.",
+    )
     max_tokens: int = Field(default=8000, ge=512)
+    timeout_seconds: float = Field(default=300.0, gt=0)
+
+    @property
+    def key_env(self) -> str | None:
+        if self.api_key_env:
+            return self.api_key_env
+        return "ANTHROPIC_API_KEY" if self.provider == "anthropic" else None
+
+    @property
+    def label(self) -> str:
+        if self.provider == "openai":
+            host = urlsplit(self.base_url or "").netloc or "OpenAI-compatible API"
+            return f"{self.model} via {host}"
+        return self.model
 
 
-class HttpSettings(BaseModel):
+class HttpSettings(_Strict):
     user_agent: str = DEFAULT_USER_AGENT
     min_delay_seconds: float = Field(
         default=2.0, ge=0.0, description="Minimum gap between requests to the same host."
@@ -56,7 +105,7 @@ class HttpSettings(BaseModel):
     max_retries: int = Field(default=2, ge=0, le=5)
 
 
-class ValidationSettings(BaseModel):
+class ValidationSettings(_Strict):
     enabled: bool = True
     generic_paths: list[str] = Field(
         default_factory=lambda: [
@@ -71,42 +120,86 @@ class ValidationSettings(BaseModel):
     )
 
 
-class OutputSettings(BaseModel):
-    path: str = "output/leads-{date}.xlsx"
+class OutputSettings(_Strict):
+    path: str = Field(
+        default="output/leads-{date}.xlsx",
+        description="{date} and {time} are filled in. An existing file is never overwritten: "
+        "a second run on the same day writes leads-<date>-2.xlsx.",
+    )
+    include_filtered_out: bool = Field(
+        default=True, description="Add a 'Filtered out' sheet listing what was dropped and why."
+    )
 
-    def resolve(self, today: date, base: Path | None = None) -> Path:
-        path = Path(self.path.replace("{date}", today.isoformat()))
+    def resolve(self, now: date | datetime, base: Path | None = None) -> Path:
+        today = now.date() if isinstance(now, datetime) else now
+        clock = now.strftime("%H%M") if isinstance(now, datetime) else "0000"
+        path = Path(self.path.replace("{date}", today.isoformat()).replace("{time}", clock))
         if base is not None and not path.is_absolute():
             path = base / path
         return path
 
 
-class StateSettings(BaseModel):
+class StateSettings(_Strict):
     path: str | None = ".lead-hunter/state.sqlite3"
 
 
 # --- Sources -----------------------------------------------------------------
 
 
-class _SourceBase(BaseModel):
+class _SourceBase(_Strict):
     name: str | None = None
     enabled: bool = True
 
 
-class RSSSource(_SourceBase):
+class _FeedOptions(_SourceBase):
+    limit: int | None = Field(
+        default=None, ge=1, description="Keep only the newest N items from this feed."
+    )
+    roundup: bool = Field(
+        default=False,
+        description="Posts list many opportunities (newsletter roundups). The model returns "
+        "one lead per opportunity; long posts are split into llm.max_chars_per_roundup parts.",
+    )
+
+
+class RSSSource(_FeedOptions):
     type: Literal["rss"]
     url: str
+
+    @field_validator("url")
+    @classmethod
+    def _check_url(cls, value: str) -> str:
+        value = value.strip()
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise ValueError(f"expected a full http(s) URL, got {value!r}")
+        return value
 
     @property
     def display_name(self) -> str:
         return self.name or self.url
 
 
-class SubstackSource(_SourceBase):
+class SubstackSource(_FeedOptions):
     """Shorthand for a Substack publication's public RSS feed."""
 
     type: Literal["substack"]
     publication: str
+
+    @field_validator("publication")
+    @classmethod
+    def _bare_name(cls, value: str) -> str:
+        """Accept 'name', 'name.substack.com' or 'https://name.substack.com/'."""
+        value = value.strip()
+        if "://" in value:
+            value = urlsplit(value).netloc
+        value = value.strip("/").removesuffix(".substack.com")
+        if not value or "/" in value or "." in value:
+            raise ValueError(
+                f"expected a Substack publication name like 'journojobs', got {value!r}. "
+                "For a custom domain, use an rss source with its /feed URL."
+            )
+        return value
 
     @property
     def url(self) -> str:
@@ -130,6 +223,12 @@ class MastodonSource(_SourceBase):
     def _strip_hash(cls, value: str) -> str:
         return value.lstrip("#")
 
+    @field_validator("instance")
+    @classmethod
+    def _bare_host(cls, value: str) -> str:
+        value = value.strip()
+        return (urlsplit(value).netloc if "://" in value else value).strip("/")
+
     @property
     def display_name(self) -> str:
         return self.name or f"Mastodon {self.instance} #{self.hashtag}"
@@ -143,6 +242,14 @@ class HackerNewsSource(_SourceBase):
     story_id: int | None = Field(
         default=None, description="Limit to one thread, e.g. a monthly 'Who is hiring?' post."
     )
+    thread: Literal["who_is_hiring"] | None = Field(
+        default=None,
+        description="Look up this month's 'Ask HN: Who is hiring?' thread automatically.",
+    )
+    skip_job_seekers: bool = Field(
+        default=True,
+        description="Ignore comments in 'Who wants to be hired?' threads (people seeking work).",
+    )
     limit: int = Field(default=50, ge=1, le=200)
 
     @property
@@ -151,6 +258,8 @@ class HackerNewsSource(_SourceBase):
             return self.name
         if self.story_id:
             return f"Hacker News thread {self.story_id}"
+        if self.thread:
+            return "Hacker News: Who is hiring?" + (f" ({self.query})" if self.query else "")
         return f"Hacker News: {self.query}"
 
 
@@ -160,7 +269,7 @@ SourceConfig = Annotated[
 ]
 
 
-class AppConfig(BaseModel):
+class AppConfig(_Strict):
     profile: Profile = Field(default_factory=Profile)
     criteria: Criteria = Field(default_factory=Criteria)
     llm: LLMSettings = Field(default_factory=LLMSettings)
@@ -175,7 +284,84 @@ class AppConfig(BaseModel):
         return [s for s in self.sources if s.enabled]
 
 
+SOURCE_TYPES = ("rss", "substack", "mastodon", "hackernews")
+
+
 def load_config(path: Path) -> AppConfig:
-    with path.open(encoding="utf-8") as fh:
-        data = yaml.safe_load(fh) or {}
-    return AppConfig.model_validate(data)
+    """Read and validate a YAML config. Raises ConfigError with a readable message."""
+    try:
+        with path.open(encoding="utf-8") as fh:
+            data = yaml.safe_load(fh) or {}
+    except yaml.YAMLError as exc:
+        raise ConfigError(_yaml_message(path, exc)) from exc
+    if not isinstance(data, dict):
+        raise ConfigError(f"{path}: expected a mapping at the top level (profile:, sources:, ...)")
+    try:
+        return AppConfig.model_validate(data)
+    except ValidationError as exc:
+        raise ConfigError(format_validation_error(path, exc)) from exc
+
+
+def _yaml_message(path: Path, exc: yaml.YAMLError) -> str:
+    mark = getattr(exc, "problem_mark", None)
+    where = f" (line {mark.line + 1}, column {mark.column + 1})" if mark is not None else ""
+    problem = getattr(exc, "problem", None) or str(exc)
+    hint = ""
+    if "{" in path.read_text(encoding="utf-8", errors="replace"):
+        hint = '\n  Hint: quote values that contain braces, e.g. path: "output/leads-{date}.xlsx"'
+    return f"{path} is not valid YAML{where}: {problem}{hint}"
+
+
+def _all_field_names() -> set[str]:
+    names: set[str] = set()
+    models: list[type[BaseModel]] = [
+        AppConfig, Profile, Criteria, LLMSettings, HttpSettings, ValidationSettings,
+        OutputSettings, StateSettings, RSSSource, SubstackSource, MastodonSource,
+        HackerNewsSource,
+    ]  # fmt: skip
+    for model in models:
+        names.update(model.model_fields)
+    return names
+
+
+def _loc(parts: tuple[Any, ...]) -> str:
+    out = ""
+    for i, part in enumerate(parts):
+        if isinstance(part, int):
+            out += f"[{part}]"
+        elif i > 0 and isinstance(parts[i - 1], int) and part in SOURCE_TYPES:
+            continue  # pydantic's discriminator tag, already implied by `type:`
+        else:
+            out += f".{part}" if out else str(part)
+    return out or "(top level)"
+
+
+def format_validation_error(path: Path, exc: ValidationError) -> str:
+    lines = [f"{path} has {exc.error_count()} problem(s):"]
+    known = _all_field_names()
+    for err in exc.errors():
+        loc = _loc(err["loc"])
+        kind = err["type"]
+        value = err.get("input")
+        if kind == "extra_forbidden":
+            key = str(err["loc"][-1])
+            guess = difflib.get_close_matches(key, known, n=1, cutoff=0.6)
+            hint = f" Did you mean '{guess[0]}'?" if guess else ""
+            lines.append(f"  - {loc}: unknown setting '{key}'.{hint}")
+        elif kind in ("union_tag_invalid", "union_tag_not_found"):
+            got = (
+                f"'{value.get('type')}'"
+                if isinstance(value, dict) and "type" in value
+                else "missing"
+            )
+            lines.append(
+                f"  - {loc}.type: {got} is not a source type. Use one of: {', '.join(SOURCE_TYPES)}"
+            )
+        elif kind == "missing":
+            lines.append(f"  - {loc}: required setting is missing")
+        else:
+            shown = repr(value) if not isinstance(value, dict | list) else type(value).__name__
+            msg = err["msg"].removeprefix("Value error, ")
+            got = "" if kind == "value_error" else f" (got {shown[:80]})"
+            lines.append(f"  - {loc}: {msg}{got}")
+    return "\n".join(lines)

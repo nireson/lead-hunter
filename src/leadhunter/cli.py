@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
 from importlib.resources import files
@@ -11,59 +12,115 @@ from pathlib import Path
 from typing import Any
 
 import click
-from pydantic import ValidationError
 
-from leadhunter.config import AppConfig, load_config
-from leadhunter.extract import ClaudeExtractor, ExtractionAborted, Extractor, ReplayExtractor
+from leadhunter.config import AppConfig, ConfigError, load_config
+from leadhunter.extract import ExtractionAborted, Extractor, ReplayExtractor, make_extractor
 from leadhunter.fixtures import FixtureTransport
 from leadhunter.http import PoliteClient
 from leadhunter.pipeline import RunOptions, RunResult, run_pipeline
 from leadhunter.state import SeenStore
 
 DEMO_NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
+OLLAMA_URL = "http://localhost:11434/v1"
+NOISY_LOGGERS = ("httpx", "httpcore", "asyncio", "anthropic", "hpack", "charset_normalizer")
+
+EPILOG = """\b
+Examples:
+  lead-hunter demo
+  lead-hunter check-config examples/journalism.yaml
+  lead-hunter run -c examples/journalism.yaml --collect-only
+  lead-hunter run -c examples/journalism.yaml --ollama qwen3.5:9b
+"""
 
 
 def _demo_dir() -> Path:
     return Path(str(files("leadhunter") / "demo_data"))
 
 
-@click.group()
-@click.option("-v", "--verbose", is_flag=True, help="Show progress and debug logging.")
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+@click.group(epilog=EPILOG)
+@click.option("-v", "--verbose", is_flag=True, help="Show progress and why leads were dropped.")
 def main(verbose: bool) -> None:
-    """Find leads (jobs, gigs, calls for pitches) that match a YAML config."""
+    """Find leads (jobs, gigs, RFPs, calls for pitches) that match a YAML config."""
     logging.basicConfig(
         level=logging.DEBUG if verbose else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",
     )
-    if not verbose:
-        logging.getLogger("httpx").setLevel(logging.WARNING)
+    for name in NOISY_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
-@main.command()
+ollama_option = click.option(
+    "--ollama",
+    "ollama_model",
+    metavar="MODEL",
+    default=None,
+    help=f"Use a local Ollama model (e.g. qwen3.5:9b) at {OLLAMA_URL} instead of llm: settings.",
+)
+
+
+def _apply_ollama(config: AppConfig, model: str | None) -> None:
+    if model:
+        config.llm.provider = "openai"
+        config.llm.model = model
+        config.llm.base_url = OLLAMA_URL
+        config.llm.api_key_env = None
+        config.llm.reasoning_effort = config.llm.reasoning_effort or "none"
+
+
+@main.command(epilog=EPILOG)
 @click.option(
     "-c",
     "--config",
     "config_path",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
     required=True,
+    help="YAML config describing what to look for and where.",
 )
-@click.option("-o", "--output", type=click.Path(dir_okay=False, path_type=Path), default=None)
+@click.option(
+    "-o",
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=None,
+    help="Workbook path. Default: output.path in the config, never overwriting a file.",
+)
 @click.option("--no-validate", is_flag=True, help="Skip the link check.")
 @click.option("--no-state", is_flag=True, help="Ignore the seen-leads cache for this run.")
 @click.option(
     "--collect-only", is_flag=True, help="Collect and pre-filter, but don't call the LLM."
 )
+@click.option(
+    "--strict", is_flag=True, help="Exit non-zero if any source fails, not only all of them."
+)
+@ollama_option
 def run(
-    config_path: Path, output: Path | None, no_validate: bool, no_state: bool, collect_only: bool
+    config_path: Path,
+    output: Path | None,
+    no_validate: bool,
+    no_state: bool,
+    collect_only: bool,
+    strict: bool,
+    ollama_model: str | None,
 ) -> None:
-    """Collect, extract, filter and export leads using CONFIG."""
+    """Collect, extract, filter and export leads.
+
+    Exits with status 1 when every source failed or an LLM batch failed, so a
+    cron job or CI schedule notices a broken run.
+    """
     config = _load(config_path)
+    _apply_ollama(config, ollama_model)
+    _require_sources(config)
+    extractor: Extractor | None = None
+    if not collect_only:
+        extractor = _make_extractor(config)
     store = None
     if not no_state and config.state.path:
         store = SeenStore(Path(config.state.path))
-    extractor: Extractor | None = None
-    if not collect_only:
-        extractor = ClaudeExtractor(config.llm, config.profile, config.criteria)
+
+    _header(config, collect_only=collect_only)
 
     async def go() -> RunResult:
         async with PoliteClient(config.http) as client:
@@ -79,12 +136,18 @@ def run(
                 ),
             )
 
+    started = time.monotonic()
     try:
         result = _run_async(go)
     finally:
         if store is not None:
             store.close()
-    _report(result, collect_only=collect_only)
+    _report(result, collect_only=collect_only, seconds=time.monotonic() - started)
+
+    s = result.summary
+    sources = len(config.enabled_sources)
+    if s.failed_batches or (s.failed_sources and (strict or s.failed_sources == sources)):
+        raise SystemExit(1)
 
 
 @main.command()
@@ -94,24 +157,26 @@ def run(
     type=click.Path(dir_okay=False, path_type=Path),
     default=Path("output/demo-leads.xlsx"),
     show_default=True,
+    help="Where to write the demo workbook (overwritten each time).",
 )
 @click.option(
     "--live-llm",
     is_flag=True,
-    help="Send the fixture leads to Claude instead of replaying recorded answers.",
+    help="Send the sample posts to Claude (needs ANTHROPIC_API_KEY) instead of replaying.",
 )
-def demo(output: Path, live_llm: bool) -> None:
-    """Run the full pipeline offline against bundled synthetic fixtures."""
+@ollama_option
+def demo(output: Path, live_llm: bool, ollama_model: str | None) -> None:
+    """Run offline on bundled sample data (no key needed)."""
     data = _demo_dir()
     config = _load(data / "config.yaml")
     transport = FixtureTransport.from_file(data / "routes.json")
     extractor: Extractor
-    if live_llm:
-        extractor = ClaudeExtractor(
-            config.llm, config.profile, config.criteria, today=DEMO_NOW.date()
-        )
+    if live_llm or ollama_model:
+        _apply_ollama(config, ollama_model)
+        extractor = _make_extractor(config, today=DEMO_NOW.date())
     else:
         extractor = ReplayExtractor.from_file(data / "extractions.json")
+    _header(config, demo=not (live_llm or ollama_model))
 
     async def go() -> RunResult:
         async with PoliteClient(config.http, transport=transport) as client:
@@ -119,23 +184,47 @@ def demo(output: Path, live_llm: bool) -> None:
                 config, client, extractor, RunOptions(output_path=output, now=DEMO_NOW)
             )
 
-    _report(_run_async(go))
+    started = time.monotonic()
+    _report(_run_async(go), seconds=time.monotonic() - started)
 
 
 @main.command("check-config")
 @click.argument("config_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 def check_config(config_path: Path) -> None:
-    """Validate a config file and list its sources."""
+    """Validate a config file and summarize what it will do."""
     config = _load(config_path)
-    click.echo(f"{config.profile.name}: {len(config.enabled_sources)} enabled source(s)")
+    enabled = len(config.enabled_sources)
+    click.echo(f"{config.profile.name}: {_plural(enabled, 'enabled source')}")
     for source in config.sources:
         state = "" if source.enabled else "  (disabled)"
         click.echo(f"  - [{source.type}] {source.display_name}{state}")
-    criteria = config.criteria
-    if criteria.min_hourly_rate is not None:
-        click.echo(f"Minimum pay: ${criteria.min_hourly_rate:.0f}/hr")
-    click.echo(f"Remote only: {'yes' if criteria.remote_only else 'no'}")
-    click.echo(f"Model: {config.llm.model}")
+    c = config.criteria
+    rate = f"${c.min_hourly_rate:.0f}/hr" if c.min_hourly_rate is not None else "any"
+    click.echo(
+        f"Minimum pay:  {rate} (no stated pay: {'kept' if c.include_unknown_pay else 'dropped'})"
+    )
+    click.echo(f"Remote only:  {'yes' if c.remote_only else 'no'}")
+    click.echo(f"Lead types:   {', '.join(t.label for t in c.lead_types)}")
+    click.echo(f"Lookback:     {c.lookback_days} days")
+    click.echo(f"Model:        {config.llm.label} ({config.llm.provider})")
+    click.echo(f"Output:       {config.output.path}")
+    _require_sources(config)
+    click.echo(click.style("Config OK.", fg="green"))
+
+
+def _require_sources(config: AppConfig) -> None:
+    if not config.enabled_sources:
+        raise click.ClickException(
+            "No enabled sources. Add at least one entry under `sources:` "
+            "(types: rss, substack, mastodon, hackernews)."
+        )
+
+
+def _make_extractor(config: AppConfig, **kwargs: Any) -> Extractor:
+    try:
+        return make_extractor(config.llm, config.profile, config.criteria, **kwargs)
+    except ExtractionAborted as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 def _run_async(go: Callable[[], Coroutine[Any, Any, RunResult]]) -> RunResult:
@@ -148,38 +237,84 @@ def _run_async(go: Callable[[], Coroutine[Any, Any, RunResult]]) -> RunResult:
 def _load(path: Path) -> AppConfig:
     try:
         return load_config(path)
-    except ValidationError as exc:
-        raise click.ClickException(f"Invalid config {path}:\n{exc}") from exc
+    except ConfigError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
-def _report(result: RunResult, *, collect_only: bool = False) -> None:
+def _header(config: AppConfig, *, collect_only: bool = False, demo: bool = False) -> None:
+    c = config.criteria
+    parts = [config.profile.name]
+    if c.min_hourly_rate is not None:
+        parts.append(f"min ${c.min_hourly_rate:.0f}/hr")
+    if c.remote_only:
+        parts.append("remote only")
+    parts.append(f"last {c.lookback_days} days")
+    if collect_only:
+        parts.append("collect only, no LLM")
+    elif demo:
+        parts.append("recorded model answers")
+    else:
+        parts.append(config.llm.label)
+    click.echo(click.style(" | ".join(parts), bold=True))
+
+
+def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0.0) -> None:
     s = result.summary
-    click.echo("Sources:")
-    for name, count in s.by_source.items():
-        click.echo(f"  {count:>4}  {name}")
-    click.echo("Funnel:")
+    dim = {"dim": True}
+    click.echo("\nSources")
+    for name, stats in s.source_stats.items():
+        note = ""
+        if stats.error:
+            note = click.style("  failed (see below)", fg="red")
+        elif stats.too_old:
+            note = click.style(f"  ({stats.too_old} older than lookback)", **dim)
+        click.echo(f"  {stats.leads:>4}  {name}{note}")
+
+    click.echo("\nFunnel")
     rows = [
         ("collected", s.raw_leads),
-        ("after keyword/date filter", s.after_prefilter),
-        ("not seen before", s.after_seen_filter),
+        ("after keyword/date/duplicate filter", s.after_prefilter),
+        ("not seen in an earlier run", s.after_seen_filter),
     ]
     if not collect_only:
         rows += [
-            ("opportunities extracted", s.extracted),
+            ("opportunities the model found", s.extracted),
             ("meet your criteria", s.after_criteria),
             ("after de-duplication", s.after_dedupe),
-            ("with a working link", s.after_validation),
+            ("after link check", s.after_validation),
         ]
+    previous: int | None = None
     for label, count in rows:
-        click.echo(f"  {count:>4}  {label}")
+        delta = ""
+        if previous is not None and count != previous:
+            delta = click.style(f"  ({count - previous:+d})", **dim)
+        click.echo(f"  {count:>4}  {label}{delta}")
+        previous = count
+    if not collect_only and s.after_validation:
+        click.echo(click.style(f"        links: {s.link_ok} OK, {s.link_flagged} flagged", **dim))
+
     if s.llm_input_tokens:
-        click.echo(f"LLM tokens: {s.llm_input_tokens:,} in / {s.llm_output_tokens:,} out")
-    for error in s.errors:
-        click.echo(f"  ! {error}", err=True)
+        click.echo(
+            click.style(
+                f"\nLLM tokens: {s.llm_input_tokens:,} in / {s.llm_output_tokens:,} out", **dim
+            )
+        )
+    if s.errors:
+        click.echo(click.style("\nProblems", fg="red", bold=True), err=True)
+        for error in s.errors:
+            click.echo(f"  ! {error}", err=True)
+
+    click.echo()
     if collect_only:
         for lead in result.raw_leads:
             click.echo(f"  - {lead.title or lead.text[:60]!r}  {lead.url}")
+        click.echo(f"Collected {_plural(len(result.raw_leads), 'item')} in {seconds:.1f}s.")
     elif s.output_path:
-        click.echo(f"Wrote {len(result.leads)} leads to {s.output_path}")
+        dropped = len(result.rejected)
+        click.echo(
+            f"{_plural(len(result.leads), 'lead')} kept, {dropped} filtered out "
+            f"(see the 'Filtered out' sheet). {seconds:.1f}s."
+        )
+        click.echo(click.style(f"Wrote {s.output_path}", fg="green", bold=True))
     else:
-        click.echo("No leads matched; nothing written.")
+        click.echo("Nothing new to send to the model; no workbook written.")

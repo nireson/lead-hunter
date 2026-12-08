@@ -4,13 +4,15 @@ import json
 from datetime import timedelta
 
 from conftest import DEMO_DIR, FIXTURES, NOW, make_client
-from leadhunter.config import HackerNewsSource, MastodonSource, RSSSource
+from leadhunter.config import HackerNewsSource, HttpSettings, MastodonSource, RSSSource
+from leadhunter.http import PoliteClient
 from leadhunter.sources import collect_from
 from leadhunter.sources.hackernews import parse_hits
 from leadhunter.sources.mastodon import parse_statuses
 from leadhunter.sources.rss import parse_feed
 
 CUTOFF = NOW - timedelta(days=14)
+API = "https://hn.algolia.com/api/v1/search_by_date"
 
 
 def test_rss_parses_entries_and_skips_old_ones() -> None:
@@ -29,7 +31,12 @@ def test_rss_parses_entries_and_skips_old_ones() -> None:
 def test_rss_collects_links_from_entry_body() -> None:
     body = (DEMO_DIR / "http" / "pitchdesk.rss").read_text()
     (lead,) = parse_feed(body, "Pitch Desk", CUTOFF)
-    assert lead.extra_urls == ["https://northwind-review.example.com/pitch-guidelines"]
+    assert lead.extra_urls == [
+        "https://northwind-review.example.com/pitch-guidelines",
+        "https://cedar-health.example.com/write-for-us",
+        "https://atlas-travel.example.com/pitches",
+        "https://copperline.example.com/contribute",
+    ]
 
 
 def test_mastodon_unwraps_reblogs_and_extracts_links() -> None:
@@ -101,3 +108,77 @@ async def test_html_served_as_feed_is_an_error() -> None:
     async with client:
         result = await collect_from(source, client, CUTOFF)
     assert result.errors
+
+
+def test_hackernews_skips_job_seeker_threads() -> None:
+    payload = json.loads((FIXTURES / "hn_search.json").read_text())
+    payload["hits"][1]["story_title"] = "Ask HN: Who wants to be hired? (December 2026)"
+    stats: dict[str, int] = {}
+    leads = parse_hits(payload, "HN", CUTOFF, stats=stats)
+    assert [lead.url[-8:] for lead in leads] == ["90000001"]
+    assert stats["job_seekers"] == 1
+
+
+async def test_hackernews_finds_current_who_is_hiring_thread() -> None:
+    stories = {
+        "hits": [
+            {"objectID": "777", "title": "Ask HN: Who wants to be hired? (December 2026)"},
+            {"objectID": "778", "title": "Ask HN: Who is hiring? (December 2026)"},
+        ]
+    }
+    client, transport = make_client(
+        {
+            f"{API}?tags=story%2Cauthor_whoishiring&hitsPerPage=10": {"json": stories},
+            "https://hn.algolia.com/api/v1/search_by_date": {"file": "hn_search.json"},
+        }
+    )
+    source = HackerNewsSource(type="hackernews", thread="who_is_hiring", query="contract")
+    async with client:
+        result = await collect_from(source, client, CUTOFF)
+    assert result.errors == []
+    assert any("story_778" in r for r in transport.requests)
+    assert source.display_name == "Hacker News: Who is hiring? (contract)"
+
+
+async def test_rss_counts_old_items_and_applies_limit() -> None:
+    client, _ = make_client(
+        {
+            "https://feeds.example.org/journalism-jobs.rss": {
+                "file": "journalism-jobs.rss",
+                "content_type": "application/rss+xml",
+            }
+        },
+        base_dir=DEMO_DIR / "http",
+    )
+    source = RSSSource(
+        type="rss", name="Jobs", url="https://feeds.example.org/journalism-jobs.rss", limit=2
+    )
+    async with client:
+        result = await collect_from(source, client, CUTOFF)
+    assert len(result.leads) == 2
+    assert result.too_old == 1
+
+
+async def test_unreachable_host_error_says_why() -> None:
+    import httpx
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("[Errno 8] nodename nor servname provided", request=request)
+
+    client = PoliteClient(HttpSettings(min_delay_seconds=0), transport=httpx.MockTransport(refuse))
+    source = RSSSource(type="rss", name="Gone", url="https://nonexistent.example/feed")
+    async with client:
+        result = await collect_from(source, client, CUTOFF)
+    assert result.errors == [
+        "Gone: https://nonexistent.example unreachable (DNS lookup failed); skipped"
+    ]
+
+
+async def test_robots_disallow_error_names_robots() -> None:
+    client, _ = make_client(
+        {"https://feeds.example.org/robots.txt": {"body": "User-agent: *\nDisallow: /\n"}}
+    )
+    source = RSSSource(type="rss", name="Private", url="https://feeds.example.org/feed")
+    async with client:
+        result = await collect_from(source, client, CUTOFF)
+    assert "robots.txt on https://feeds.example.org disallows" in result.errors[0]
