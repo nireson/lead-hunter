@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import time
 from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
@@ -42,16 +43,52 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-@click.group(epilog=EPILOG)
-@click.option("-v", "--verbose", is_flag=True, help="Show progress and why leads were dropped.")
-def main(verbose: bool) -> None:
-    """Find leads (jobs, gigs, RFPs, calls for pitches) that match a YAML config."""
+def _set_verbose(verbose: bool) -> None:
     logging.basicConfig(
         level=logging.DEBUG if verbose else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",
+        force=True,
     )
     for name in NOISY_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
+
+
+VERBOSE_HELP = "Log each step and why each lead was dropped."
+
+
+def _verbose_callback(ctx: click.Context, param: click.Parameter, value: bool) -> None:
+    if value:
+        _set_verbose(True)
+
+
+# -v works before or after the subcommand: `lead-hunter -v run ...` or `lead-hunter run -v ...`.
+verbose_option = click.option(
+    "-v",
+    "--verbose",
+    is_flag=True,
+    expose_value=False,
+    is_eager=True,
+    callback=_verbose_callback,
+    help=VERBOSE_HELP,
+)
+
+
+@click.group(epilog=EPILOG)
+@click.option("-v", "--verbose", is_flag=True, help=VERBOSE_HELP)
+def main(verbose: bool) -> None:
+    """Find leads (contracts, grants, RFPs, jobs, calls for pitches) that match a YAML config."""
+    _set_verbose(verbose)
+
+
+def _progress_printer() -> Any:
+    """One dim status line per stage on stderr, only when a person is watching."""
+    if not sys.stderr.isatty() or logging.getLogger().isEnabledFor(logging.INFO):
+        return None  # -v already logs each stage; cron output stays clean
+
+    def show(message: str) -> None:
+        click.echo(click.style(f"  {message}", dim=True), err=True)
+
+    return show
 
 
 ollama_option = click.option(
@@ -98,6 +135,7 @@ def _apply_ollama(config: AppConfig, model: str | None) -> None:
     "--strict", is_flag=True, help="Exit non-zero if any source fails, not only all of them."
 )
 @ollama_option
+@verbose_option
 def run(
     config_path: Path,
     output: Path | None,
@@ -135,6 +173,7 @@ def run(
                     validate_links=not no_validate,
                     collect_only=collect_only,
                     seen_store=store,
+                    progress=_progress_printer(),
                 ),
             )
 
@@ -172,6 +211,7 @@ def run(
     help="Send the sample posts to Claude (needs ANTHROPIC_API_KEY) instead of replaying.",
 )
 @ollama_option
+@verbose_option
 def demo(output: Path | None, agency: bool, live_llm: bool, ollama_model: str | None) -> None:
     """Run offline on bundled sample data (no key needed)."""
     data = _demo_dir() / "agency" if agency else _demo_dir()
@@ -198,6 +238,7 @@ def demo(output: Path | None, agency: bool, live_llm: bool, ollama_model: str | 
                     now=DEMO_NOW,
                     overwrite=True,
                     model_label=None if live else "sample answers, replayed (no model called)",
+                    progress=_progress_printer() if live else None,
                 ),
             )
 
@@ -207,6 +248,7 @@ def demo(output: Path | None, agency: bool, live_llm: bool, ollama_model: str | 
 
 @main.command("check-config")
 @click.argument("config_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@verbose_option
 def check_config(config_path: Path) -> None:
     """Validate a config file and summarize what it will do."""
     config = _load(config_path)
@@ -220,15 +262,17 @@ def check_config(config_path: Path) -> None:
     rate = f"${c.min_hourly_rate:.0f}/hr" if c.min_hourly_rate is not None else "any"
     click.echo(_heading("Settings"))
     click.echo(
-        f"Minimum pay:  {rate} (no stated pay: {'kept' if c.include_unknown_pay else 'dropped'})"
+        f"  Minimum pay:  {rate} (no stated pay: {'kept' if c.include_unknown_pay else 'dropped'})"
     )
-    click.echo(f"Remote only:  {'yes' if c.remote_only else 'no'}")
-    click.echo(f"Lead types:   {', '.join(t.label for t in c.lead_types)}")
-    click.echo(f"Lookback:     {c.lookback_days} days")
-    click.echo(f"Model:        {config.llm.label} ({config.llm.provider})")
-    click.echo(f"Output:       {config.output.resolve(datetime.now(UTC))} (never overwritten)")
+    click.echo(f"  Remote only:  {'yes' if c.remote_only else 'no'}")
+    click.echo(f"  Lead types:   {', '.join(t.label for t in c.lead_types)}")
+    click.echo(f"  Lookback:     {c.lookback_days} days")
+    if not c.drop_past_deadlines:
+        click.echo("  Deadlines:    leads past their deadline are kept")
+    click.echo(f"  Model:        {config.llm.label} ({config.llm.provider})")
+    click.echo(f"  Output:       {config.output.resolve(datetime.now(UTC))} (never overwritten)")
     if config.state.path:
-        click.echo(f"Seen cache:   {config.state.path}")
+        click.echo(f"  Seen cache:   {config.state.path}")
     _require_sources(config)
     click.echo(click.style("Config OK.", fg="green"))
 
@@ -300,8 +344,14 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
         note = ""
         if stats.error:
             note = click.style("  failed (see below)", fg="red")
-        elif stats.too_old:
-            note = click.style(f"  ({stats.too_old} older than lookback)", **dim)
+        else:
+            notes = []
+            if stats.too_old:
+                notes.append(f"{stats.too_old} older than lookback")
+            if stats.over_limit:
+                notes.append(f"{stats.over_limit} more over the source's limit")
+            if notes:
+                note = click.style(f"  ({'; '.join(notes)})", **dim)
         click.echo(f"  {stats.leads:>4}  {name}{note}")
 
     click.echo(_heading("Funnel"))
@@ -311,11 +361,16 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
         ("not seen in an earlier run", s.after_seen_filter),
     ]
     if not collect_only:
+        if s.sent_to_model and s.sent_to_model != s.after_seen_filter:
+            rows.append(("sent to the model (llm.max_items_per_run)", s.sent_to_model))
         rows += [
             ("opportunities the model found", s.extracted),
             ("meet your criteria", s.after_criteria),
             ("after de-duplication", s.after_dedupe),
-            ("after link check", s.after_validation),
+            (
+                "after link check" if s.links_checked else "kept (links not checked)",
+                s.after_validation,
+            ),
         ]
     previous: int | None = None
     for label, count in rows:
@@ -324,7 +379,7 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
             delta = click.style(f"  ({count - previous:+d})", **dim)
         click.echo(f"  {count:>4}  {label}{delta}")
         previous = count
-    if not collect_only and s.after_validation:
+    if not collect_only and s.after_validation and s.links_checked:
         click.echo(click.style(f"        links: {s.link_ok} OK, {s.link_flagged} flagged", **dim))
 
     if s.llm_input_tokens:
@@ -346,8 +401,9 @@ def _report(result: RunResult, *, collect_only: bool = False, seconds: float = 0
     elif s.output_path:
         dropped = len(result.rejected)
         click.echo(
-            f"{_plural(len(result.leads), 'lead')} kept, {dropped} filtered out "
-            f"(see the 'Filtered out' sheet). Took {_duration(seconds)}."
+            f"{_plural(len(result.leads), 'lead')} kept. "
+            f"{_plural(dropped, 'row')} on the 'Filtered out' sheet say what was dropped "
+            f"and why. Took {_duration(seconds)}."
         )
         click.echo(click.style(f"Wrote {s.output_path}", fg="green", bold=True))
     else:

@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -13,7 +14,7 @@ from pathlib import Path
 from leadhunter import filters
 from leadhunter.config import AppConfig
 from leadhunter.export import RunInfo, write_workbook
-from leadhunter.extract import Extractor
+from leadhunter.extract import Extractor, LLMExtractor
 from leadhunter.http import PoliteClient
 from leadhunter.models import Lead, LinkStatus, RawLead, Rejection, RunSummary, SourceStats
 from leadhunter.sources import collect_from
@@ -32,6 +33,9 @@ class RunOptions:
     collect_only: bool = False
     now: datetime | None = None
     seen_store: SeenStore | None = None
+    # Called with a one-line status at each stage ("Model: batch 3/9..."). The CLI
+    # prints these when stderr is a terminal, so a long local-model run doesn't look hung.
+    progress: Callable[[str], None] | None = None
 
 
 class OutputError(RuntimeError):
@@ -73,9 +77,17 @@ async def run_pipeline(
     path = opts.output_path or config.output.resolve(now)
     if not opts.collect_only and extractor is not None:
         check_output_path(path)
+        if isinstance(extractor, LLMExtractor):
+            await extractor.preflight()
+
+    def progress(message: str) -> None:
+        logger.info(message)
+        if opts.progress is not None:
+            opts.progress(message)
 
     # 1. Collect from every enabled source concurrently. The client spaces out
     #    requests to the same host, so concurrency here is polite.
+    progress(f"Collecting from {_plural(len(config.enabled_sources), 'source')}...")
     results = await asyncio.gather(
         *(collect_from(source, client, cutoff) for source in config.enabled_sources)
     )
@@ -86,6 +98,7 @@ async def run_pipeline(
         summary.source_stats[result.source] = SourceStats(
             leads=len(result.leads),
             too_old=result.too_old,
+            over_limit=result.over_limit,
             error=result.errors[0] if result.errors else None,
         )
         summary.errors.extend(result.errors)
@@ -112,14 +125,18 @@ async def run_pipeline(
             f"llm.max_items_per_run = {cap}."
         )
 
+    summary.sent_to_model = len(candidates)
+
     if opts.collect_only or extractor is None or not candidates:
         summary.finished_at = datetime.now(UTC)
         return RunResult(summary=summary, raw_leads=candidates, rejected=rejected)
 
     # 3. Structured extraction with the LLM. Long roundup posts go in parts.
-    extracted = await extractor.extract(
-        filters.split_roundups(candidates, config.llm.max_chars_per_roundup)
-    )
+    parts = filters.split_roundups(candidates, config.llm.max_chars_per_roundup)
+    if isinstance(extractor, LLMExtractor):
+        extractor.on_batch = lambda i, n: progress(f"Model: batch {i}/{n}...")
+    progress(f"Sending {_plural(len(parts), 'item')} to the model...")
+    extracted = await extractor.extract(parts)
     for lead in extracted:
         lead.found_on = now.date()
     summary.extracted = len(extracted)
@@ -132,7 +149,7 @@ async def run_pipeline(
     # 4. Apply the user's criteria in code.
     kept: list[Lead] = []
     for lead in extracted:
-        ok, reason = filters.meets_criteria(lead, config.criteria)
+        ok, reason = filters.meets_criteria(lead, config.criteria, now.date())
         if ok:
             kept.append(lead)
         else:
@@ -144,7 +161,10 @@ async def run_pipeline(
     kept = filters.dedupe_leads(kept, rejected)
     summary.after_dedupe = len(kept)
     if opts.validate_links and config.validation.enabled:
+        if kept:
+            progress(f"Checking {_plural(len(kept), 'link')}...")
         kept = await validate_leads(kept, client, config.validation, rejected)
+        summary.links_checked = True
     summary.after_validation = len(kept)
     summary.link_ok = sum(1 for lead in kept if lead.link_status is LinkStatus.OK)
     summary.link_flagged = sum(
@@ -197,6 +217,10 @@ def answered(candidates: list[RawLead], processed: list[RawLead]) -> list[RawLea
             and parts_done[lead.fingerprint] == parts_total[lead.fingerprint]
         )
     ]
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
 def unused_path(path: Path) -> Path:

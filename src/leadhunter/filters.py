@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from leadhunter.config import Criteria
@@ -126,7 +126,7 @@ def split_roundups(leads: Iterable[RawLead], chunk_chars: int) -> list[RawLead]:
 # --- after the LLM -------------------------------------------------------------
 
 
-def meets_criteria(lead: Lead, criteria: Criteria) -> tuple[bool, str]:
+def meets_criteria(lead: Lead, criteria: Criteria, today: date | None = None) -> tuple[bool, str]:
     """Return (keep, reason). The reason is useful in logs and tests."""
     exclude = keyword_pattern(criteria.exclude_keywords)
     text = f"{lead.title}\n{lead.summary}\n{lead.pay_text or ''}"
@@ -136,6 +136,14 @@ def meets_criteria(lead: Lead, criteria: Criteria) -> tuple[bool, str]:
         return False, f"confidence {lead.confidence:.2f} < {criteria.min_confidence}"
     if criteria.lead_types and lead.lead_type not in criteria.lead_types:
         return False, f"type {lead.lead_type.label} not wanted"
+    if (
+        criteria.drop_past_deadlines
+        and lead.deadline is not None
+        and lead.deadline < (today or date.today())
+    ):
+        # The prompt asks the model to skip closed posts, but a deadline is a date
+        # comparison, so it is checked here where it can be trusted and tested.
+        return False, f"deadline passed ({lead.deadline.isoformat()})"
     if criteria.remote_only and lead.remote in (RemoteStatus.ONSITE, RemoteStatus.HYBRID):
         return False, f"not remote ({lead.remote})"
     if criteria.min_hourly_rate is not None:

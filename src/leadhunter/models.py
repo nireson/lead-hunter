@@ -81,6 +81,8 @@ class PayUnit(StrEnum):
 
 
 NOT_NAMED = "(not named in post)"
+# Estimated rates above this are flagged in the workbook and sorted after real rates.
+OUTLIER_HOURLY = 250.0
 
 
 def _utcnow() -> datetime:
@@ -126,6 +128,7 @@ class Lead(BaseModel):
     pay_estimated: bool = False  # True when $/hr depends on the model's guess at hours
     pay_basis: str | None = None  # how $/hr was worked out, e.g. "salary / 2,080 h"
     pay_stated: bool = False
+    pay_amount: float | None = None  # a total with no hourly rate: award, contract, budget
     remote: RemoteStatus = RemoteStatus.UNKNOWN
     location: str | None = None
     deadline: date | None = None
@@ -142,6 +145,11 @@ class Lead(BaseModel):
     @property
     def best_url(self) -> str:
         return self.apply_url or self.url
+
+    @property
+    def pay_outlier(self) -> bool:
+        """An estimated rate high enough that it is more likely a misread than real pay."""
+        return self.pay_estimated and (self.pay_hourly_max or 0) > OUTLIER_HOURLY
 
 
 class Rejection(BaseModel):
@@ -163,12 +171,14 @@ class SourceResult(BaseModel):
     errors: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)  # read, but something looked off
     too_old: int = 0  # items the source had that were older than lookback_days
+    over_limit: int = 0  # items inside the lookback cut by the source's limit
     seconds: float = 0.0
 
 
 class SourceStats(BaseModel):
     leads: int = 0
     too_old: int = 0
+    over_limit: int = 0
     error: str | None = None
 
 
@@ -178,6 +188,7 @@ class RunSummary(BaseModel):
     raw_leads: int = 0
     after_prefilter: int = 0
     after_seen_filter: int = 0
+    sent_to_model: int = 0  # after llm.max_items_per_run
     extracted: int = 0
     after_criteria: int = 0
     after_dedupe: int = 0
@@ -190,6 +201,7 @@ class RunSummary(BaseModel):
     llm_model: str | None = None
     llm_input_tokens: int = 0
     llm_output_tokens: int = 0
+    links_checked: bool = False
     link_ok: int = 0
     link_flagged: int = 0
     output_path: str | None = None

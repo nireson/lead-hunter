@@ -281,7 +281,7 @@ def test_agency_demo_runs_offline(tmp_path: Path) -> None:
     out = tmp_path / "agency.xlsx"
     result = CliRunner().invoke(main, ["demo", "--agency", "-o", str(out)])
     assert result.exit_code == 0, result.output
-    assert "7 leads kept, 5 filtered out" in result.output
+    assert "7 leads kept. 6 rows on the 'Filtered out' sheet" in result.output
 
     wb = load_workbook(out)
     overview = wb["Overview"]

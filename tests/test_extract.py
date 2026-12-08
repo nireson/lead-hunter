@@ -217,7 +217,12 @@ def test_model_hour_guess_cannot_make_per_word_pay_implausibly_fast() -> None:
 
 def test_per_piece_pay_has_a_floor_and_flags_outliers() -> None:
     item = Extraction(
-        is_opportunity=True, pay_min=2000, pay_max=2000, pay_unit="piece", est_hours_per_piece=2
+        is_opportunity=True,
+        lead_type="call_for_pitches",
+        pay_min=2000,
+        pay_max=2000,
+        pay_unit="piece",
+        est_hours_per_piece=2,
     )
     pay = normalize_pay(item)
     assert pay.hourly_max == 500.0  # 4 h floor

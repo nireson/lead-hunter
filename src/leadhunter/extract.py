@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -29,7 +31,16 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from leadhunter.config import Criteria, LLMSettings, Profile
-from leadhunter.models import NOT_NAMED, Lead, LeadType, PayUnit, RawLead, Rejection, RemoteStatus
+from leadhunter.models import (
+    NOT_NAMED,
+    OUTLIER_HOURLY,
+    Lead,
+    LeadType,
+    PayUnit,
+    RawLead,
+    Rejection,
+    RemoteStatus,
+)
 from leadhunter.text import clean_title, truncate
 
 logger = logging.getLogger(__name__)
@@ -120,8 +131,6 @@ DEFAULT_WORDS_PER_PIECE = 1000
 WORDS_PER_HOUR = 100
 MIN_HOURS_PER_PIECE = 4.0
 DEFAULT_HOURS_PER_PIECE = 8.0
-# Estimates above this are flagged in the "How $/hr was figured" column.
-OUTLIER_HOURLY = 250.0
 
 
 def _nullable(schema: dict[str, Any]) -> dict[str, Any]:
@@ -206,6 +215,7 @@ class Pay:
     hourly_max: float | None = None
     estimated: bool = False
     basis: str | None = None
+    amount: float | None = None  # a total (award, contract value, project budget), not a rate
 
 
 def normalize_pay(item: Extraction) -> Pay:
@@ -242,7 +252,23 @@ def normalize_pay(item: Extraction) -> Pay:
     unit = item.pay_unit
     if item.lead_type in (LeadType.GRANT, LeadType.RFP) and unit not in HOURS_PER_UNIT:
         # A $150,000 award or contract value is not a rate for one piece of work.
-        pay.basis = "award or contract value; no hourly rate"
+        pay.basis = AWARD_BASIS
+        pay.amount = high
+        return pay
+    if unit is PayUnit.PIECE and _is_project_budget(item, text, high):
+        # "$18,000, about 6 weeks" is a budget for a whole project. Dividing it by the
+        # 8 hours a default article takes would show $2,250/hr, so without hours from
+        # the model or the wording it stays a total, like a contract value.
+        pay.amount = high
+        hours = item.est_hours_per_piece or _hours_in_text(text)
+        if not hours or hours < MIN_HOURS_PER_PIECE:
+            pay.basis = PROJECT_BASIS
+            return pay
+        pay.hourly_min, pay.hourly_max = low / hours, high / hours
+        pay.basis = f"project budget / ~{hours:g} h (estimate)"
+        pay.estimated = True
+        if pay.hourly_max > OUTLIER_HOURLY:
+            pay.basis += "; unusually high, check the post"
         return pay
     if unit in HOURS_PER_UNIT:
         hours = HOURS_PER_UNIT[unit]
@@ -266,6 +292,35 @@ def normalize_pay(item: Extraction) -> Pay:
 
 
 UNREAD_PAY = "amount not read; check the post"
+AWARD_BASIS = "award or contract value; no hourly rate"
+PROJECT_BASIS = "project budget; no hourly rate"
+# Per-piece pay at or above this, on a contract-style lead, is read as a project budget.
+PROJECT_BUDGET_MIN = 2000.0
+_PROJECT_WORDS = re.compile(
+    r"\bbudget\b|\bproject\b|\bfixed[- ]price\b|\bnot to exceed\b|\btotal\b", re.I
+)
+_ARTICLE_WORDS = re.compile(r"\b(article|story|essay|episode|feature|pitch|word)s?\b", re.I)
+_HOURS = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s?(?:hours|hrs|hr|h)\b", re.I)
+_PIECE_WORK_TYPES = (LeadType.CALL_FOR_PITCHES, LeadType.FELLOWSHIP)
+
+
+def _is_project_budget(item: Extraction, text: str, high: float) -> bool:
+    """A per-piece amount that is really the budget for a whole contract or project."""
+    if item.lead_type in _PIECE_WORK_TYPES or _ARTICLE_WORDS.search(text):
+        return False
+    return high >= PROJECT_BUDGET_MIN or bool(_PROJECT_WORDS.search(text))
+
+
+def _hours_in_text(text: str) -> float | None:
+    """'about 180 hours', '~120 h' in the pay wording."""
+    match = _HOURS.search(text)
+    if not match:
+        return None
+    try:
+        return float(match.group(1).replace(",", ""))
+    except ValueError:
+        return None
+
 
 # "$1.50", "US$ 900", "USD 3,000", "$120k". Only dollar amounts are read; other
 # currencies are left to the model and reported as not converted.
@@ -376,7 +431,7 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
     """Convert a model result into a Lead, or a Rejection saying why it isn't one."""
     first_line = raw.text.strip().split("\n", 1)[0]
     title = clean_title(item.title or raw.title or truncate(first_line, 80)) or "Untitled"
-    organization = " ".join(item.organization.split())
+    organization = header_organization(" ".join(item.organization.split()), raw)
     title = drop_org_prefix(title, organization)
 
     def reject(reason: str) -> Rejection:
@@ -422,6 +477,7 @@ def extraction_to_lead(item: Extraction, raw: RawLead) -> Lead | Rejection:
         pay_hourly_max=_round(pay.hourly_max),
         pay_estimated=pay.estimated,
         pay_basis=pay.basis,
+        pay_amount=pay.amount,
         pay_stated=pay.stated,
         remote=item.remote,
         location=item.location,
@@ -456,13 +512,52 @@ _SKILLS_FIT = re.compile(
 )
 
 
+# HN hiring posts separate fields with "|", but some use a spaced hyphen or dash.
+_HEADER_SEP = re.compile(r"\s*\|\s*|\s+[-\u2013\u2014]\s+")
+
+
+def _squash(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", value.lower())
+
+
+def header_fields(line: str) -> list[str]:
+    """'Acme - Remote (US) - Contract' -> ['Acme', 'Remote (US)', 'Contract']."""
+    return [part for part in _HEADER_SEP.split(line.strip()) if part]
+
+
 def drop_org_prefix(title: str, organization: str) -> str:
     """'Acme | Senior Engineer | Remote' -> 'Senior Engineer | Remote' when Acme is the org."""
-    head, sep, rest = title.partition("|")
-    squash = lambda v: re.sub(r"[^a-z0-9]+", "", v.lower())  # noqa: E731
-    if sep and rest.strip() and organization and squash(head) == squash(organization):
+    match = _HEADER_SEP.search(title)
+    if not match or not organization:
+        return title
+    head, rest = title[: match.start()], title[match.end() :]
+    if rest.strip() and _squash(_strip_brackets(head)) == _squash(organization):
         return rest.strip()
     return title
+
+
+def _strip_brackets(text: str) -> str:
+    return re.sub(r"\s*[\[(][^\])]*[\])]", "", text).strip()
+
+
+def header_organization(organization: str, raw: RawLead) -> str:
+    """For HN posts, trust the company named at the start of the header over a guess.
+
+    Small models sometimes build an organization from a contact handle
+    ("Director of Coders" from t.me/directorcoder). If the name they give isn't
+    in the post at all, and the header starts with a short name, use that.
+    """
+    if raw.source_type != "hackernews" or not organization:
+        return organization
+    if _squash(organization) in _squash(raw.text):
+        return organization
+    fields = header_fields(raw.text.strip().split("\n", 1)[0])
+    if len(fields) < 2:
+        return organization
+    head = _strip_brackets(fields[0])
+    if 1 < len(head) <= 40 and len(head.split()) <= 5:
+        return head
+    return organization
 
 
 def clean_reason(reason: str | None) -> str:
@@ -625,16 +720,21 @@ class LLMExtractor:
         self.processed: list[RawLead] = []
         self.rejected: list[Rejection] = []
         self.failures: list[str] = []
+        # Called with (batch number, total batches) before each batch is sent.
+        self.on_batch: Callable[[int, int], None] | None = None
 
     async def extract(self, leads: list[RawLead]) -> list[Lead]:
         out: list[Lead] = []
         size = self.settings.batch_size
-        for start in range(0, len(leads), size):
+        total = math.ceil(len(leads) / size)
+        for number, start in enumerate(range(0, len(leads), size), 1):
             batch = leads[start : start + size]
+            if self.on_batch is not None:
+                self.on_batch(number, total)
             found = await self._run_batch(batch)
             out.extend(found)
             logger.info(
-                "LLM batch %d: %d items -> %d leads", start // size + 1, len(batch), len(found)
+                "LLM batch %d/%d: %d items -> %d leads", number, total, len(batch), len(found)
             )
         return out
 
@@ -693,6 +793,9 @@ class LLMExtractor:
             f"Today is {self.today.isoformat()}. Describe these {len(leads)} items.\n\n"
             + json.dumps(entries, indent=1, ensure_ascii=False)
         )
+
+    async def preflight(self) -> None:
+        """Cheap check that the model can be reached, run before any source is fetched."""
 
     async def _call(self, user_message: str) -> Reply:  # pragma: no cover - abstract
         raise NotImplementedError
@@ -795,6 +898,42 @@ class OpenAICompatExtractor(LLMExtractor):
             if self.api_key is None:
                 raise ExtractionAborted(f"{settings.key_env} is not set (llm.api_key_env).")
         self.transport = transport
+
+    async def preflight(self) -> None:
+        """Ask the server which models it has, so a typo fails before collection, not after.
+
+        Servers that don't list models (or answer oddly) are given the benefit of
+        the doubt: the first real request reports any problem.
+        """
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        try:
+            async with httpx.AsyncClient(transport=self.transport, timeout=10) as client:
+                response = await client.get(f"{self.base_url}/models", headers=headers)
+        except httpx.ConnectError as exc:
+            raise ExtractionAborted(
+                f"Could not connect to {self.base_url} ({exc}). Is the server running? "
+                "For Ollama: `ollama serve`."
+            ) from exc
+        except httpx.HTTPError:
+            return
+        if response.status_code in (401, 403):
+            raise ExtractionAborted(
+                f"{self.base_url}/models rejected the request ({response.status_code}). "
+                "Check llm.api_key_env."
+            )
+        if response.status_code != 200:
+            return
+        try:
+            ids = {str(m.get("id")) for m in response.json().get("data", [])}
+        except (ValueError, AttributeError):
+            return
+        model = self.settings.model
+        if ids and model not in ids and f"{model}:latest" not in ids:
+            hint = f" For Ollama: `ollama pull {model}`." if ":11434" in self.base_url else ""
+            available = ", ".join(sorted(ids)[:8])
+            raise ExtractionAborted(
+                f"{self.base_url} has no model {model!r} (it has: {available}).{hint}"
+            )
 
     async def _call(self, user_message: str) -> Reply:
         body: dict[str, Any] = {

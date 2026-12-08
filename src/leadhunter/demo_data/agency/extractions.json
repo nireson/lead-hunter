@@ -288,5 +288,33 @@
     "summary": "Two-month contract to rebuild a marketing site in Webflow.",
     "url": "https://pinecrest-studio.example.com/jobs/webflow",
     "match_reason": "Website build on contract."
+  },
+  "https://procurement.harborview.example/bids/2026-109": {
+    "is_opportunity": true,
+    "work_fits": true,
+    "apply_url": null,
+    "pay_text": "Budget up to $45,000",
+    "pay_min": null,
+    "pay_max": 45000,
+    "pay_currency": "USD",
+    "pay_unit": "piece",
+    "est_words_per_piece": null,
+    "est_hours_per_piece": null,
+    "remote": "unknown",
+    "location": "Harborview",
+    "deadline": "2026-11-13",
+    "posted_on": null,
+    "tags": [
+      "rfp",
+      "search portal",
+      "records"
+    ],
+    "confidence": 0.85,
+    "title": "RFP 2026-109: Records digitization and search portal",
+    "organization": "City of Harborview",
+    "lead_type": "rfp",
+    "summary": "Scan and index about 40,000 pages of building records and build a public search portal.",
+    "url": "https://procurement.harborview.example/bids/2026-109",
+    "match_reason": "A search portal build for a city; the agency could bid on it."
   }
 }

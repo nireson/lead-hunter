@@ -50,6 +50,10 @@ class Criteria(_Strict):
     remote_only: bool = False
     lead_types: list[LeadType] = Field(default_factory=lambda: list(LeadType))
     min_confidence: float = Field(default=0.6, ge=0.0, le=1.0)
+    drop_past_deadlines: bool = Field(
+        default=True,
+        description="Drop leads whose deadline is before the day of the run.",
+    )
 
 
 class LLMSettings(_Strict):

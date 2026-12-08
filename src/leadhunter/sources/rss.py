@@ -46,7 +46,12 @@ async def collect(
     leads.sort(key=lambda lead: lead.published_at or cutoff, reverse=True)
     for lead in leads:
         lead.roundup = roundup
-    return leads[:limit] if limit else leads
+    if limit and len(leads) > limit:
+        # Reported next to the source, like items older than the lookback.
+        if stats is not None:
+            stats["over_limit"] = stats.get("over_limit", 0) + len(leads) - limit
+        return leads[:limit]
+    return leads
 
 
 def parse_feed(
