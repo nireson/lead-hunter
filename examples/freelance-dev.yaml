@@ -1,16 +1,19 @@
 # Freelance and contract software work: a non-journalism example.
+#
+# Expect roughly 60-100 items collected per run and 10-30 sent to the model
+# after the keyword filter, depending on the week.
 profile:
   name: Freelance Python and automation gigs
   description: |
-    Freelance, contract or fractional software work I can do remotely: Python,
-    data pipelines, web scraping and ETL, LLM integrations, internal tools and
-    workflow automation for small teams. Not interested in full-time W-2 roles,
+    Freelance, contract or fractional software work I can do: Python, data
+    pipelines, web scraping and ETL, LLM integrations, internal tools and
+    workflow automation for small teams. Not interested in sales roles,
     equity-only work, or agencies reselling work at junior rates.
 
 criteria:
   lookback_days: 7
-  include_keywords: ["python", "automation", "llm", "ai", "data", "scraping", "django", "fastapi", "contract", "freelance"]
-  exclude_keywords: ["equity only", "unpaid", "rev share", "senior java"]
+  include_keywords: ["python", "automation", "llm", "scraping", "etl", "django", "fastapi", "contract", "freelance", "contractor"]
+  exclude_keywords: ["equity only", "unpaid", "rev share", "senior java", "account executive", "sales development", "sdr"]
   min_hourly_rate: 75
   include_unknown_pay: true
   remote_only: true
@@ -19,32 +22,33 @@ criteria:
 
 llm:
   model: claude-haiku-5-5
-  batch_size: 15
+  batch_size: 10
 
 http:
   user_agent: "lead-hunter/0.1 (+https://github.com/nireson/lead-hunter)"
   min_delay_seconds: 2
 
 output:
-  path: output/dev-gigs-{date}.xlsx
+  path: "output/dev-gigs-{date}.xlsx"
 
 sources:
-  # We Work Remotely publishes category RSS feeds.
+  # We Work Remotely publishes category RSS feeds. `limit` keeps the newest N.
+  - type: rss
+    name: We Work Remotely - Back-end
+    url: https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss
+    limit: 30
   - type: rss
     name: We Work Remotely - Programming
     url: https://weworkremotely.com/categories/remote-programming-jobs.rss
-  - type: rss
-    name: We Work Remotely - DevOps
-    url: https://weworkremotely.com/categories/remote-devops-sysadmin-jobs.rss
+    limit: 30
 
-  # Hacker News: recent comments mentioning freelance Python work. For the
-  # monthly "Freelancer? Seeking freelancer?" thread, set story_id instead.
+  # This month's "Ask HN: Who is hiring?" thread, found automatically.
+  # Comments in "Who wants to be hired?" threads (people seeking work) are skipped.
   - type: hackernews
-    name: HN - freelance python
-    query: freelance python
-  # - type: hackernews
-  #   name: HN - Seeking freelancer (this month)
-  #   story_id: 12345678
+    name: HN - Who is hiring? (contract/freelance)
+    thread: who_is_hiring
+    query: contract
+    limit: 40
 
   - type: mastodon
     instance: mastodon.social

@@ -1,0 +1,50 @@
+# The journalism search, run on a local model through Ollama instead of Claude.
+# No API key, and no lead text leaves your machine.
+#
+#   ollama pull qwen3.5:9b
+#   uv run lead-hunter run -c examples/ollama.yaml
+#
+# Any OpenAI-compatible server works the same way (LM Studio, vLLM, llama.cpp
+# server, OpenAI itself): set base_url, model, and api_key_env if it needs a key.
+# You can also keep a Claude config and add `--ollama qwen3.5:9b` on the command line.
+profile:
+  # Describe the kind of work. Pay and remote rules go under criteria, where code applies them.
+  name: Journalism leads (local model)
+  description: |
+    Journalism and journalism-adjacent work: staff reporting and
+    editing roles, freelance assignments, calls for pitches, fellowships, audio,
+    data and audience jobs.
+
+criteria:
+  lookback_days: 10
+  exclude_keywords: ["unpaid", "volunteer", "for exposure", "internship"]
+  min_hourly_rate: 50
+  include_unknown_pay: true
+  remote_only: true
+  lead_types: [fulltime, parttime, freelance, contract, call_for_pitches, fellowship, grant]
+
+llm:
+  provider: openai
+  base_url: http://localhost:11434/v1
+  model: qwen3.5:9b
+  reasoning_effort: none   # skip the model's thinking phase; much faster for extraction
+  batch_size: 5            # smaller batches suit small local models
+  timeout_seconds: 600
+
+http:
+  user_agent: "lead-hunter/0.1 (+https://github.com/nireson/lead-hunter)"
+  min_delay_seconds: 2
+
+output:
+  path: "output/journalism-local-{date}.xlsx"
+
+sources:
+  - type: rss
+    name: JournalismJobs.com
+    url: https://www.journalismjobs.com/job-listings.rss
+    limit: 40
+  - type: substack
+    publication: journojobs
+  - type: substack
+    publication: whatedswant
+    roundup: true   # weekly issues list dozens of calls for pitches

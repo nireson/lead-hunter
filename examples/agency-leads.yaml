@@ -1,0 +1,60 @@
+# Leads for a small business rather than a job seeker: a two-to-ten person
+# web, data and automation shop looking for contract work, funding notices
+# it could bid on, and companies asking for outside help.
+#
+# Every source is a public feed or documented API that allows automated access.
+# Swap in your own: a state or city procurement RSS feed, an industry
+# association's RFP board, or a trade newsletter on Substack.
+profile:
+  name: Contract work and funding for a small automation agency
+  description: |
+    Work a small web, data and workflow-automation agency could bid on or pitch:
+    contracts and RFPs for websites, internal tools, data pipelines, reporting
+    dashboards or AI/LLM integrations; companies asking for contractors or an
+    outside team; and government funding notices that small businesses or
+    technology vendors are eligible for. Not staff jobs, not hardware, not
+    construction.
+
+criteria:
+  lookback_days: 21
+  include_keywords: []
+  exclude_keywords: ["unpaid", "equity only", "construction", "janitorial"]
+  min_hourly_rate: 90        # for contracts that state an hourly or project rate
+  include_unknown_pay: true  # most RFPs and grants don't state an hourly rate
+  remote_only: false
+  lead_types: [contract, freelance, rfp, grant, other]
+  min_confidence: 0.6
+
+llm:
+  model: claude-haiku-5-5
+  batch_size: 8
+  max_chars_per_lead: 6000   # funding notices are long
+
+http:
+  user_agent: "lead-hunter/0.1 (+https://github.com/nireson/lead-hunter)"
+  min_delay_seconds: 2
+
+output:
+  path: "output/agency-leads-{date}.xlsx"
+
+sources:
+  # Federal Register public API (RSS output): recent notices that mention small
+  # businesses and grants. No key needed. Most are paperwork, not opportunities;
+  # the model sorts real funding calls from the rest and the Filtered out sheet
+  # shows what it rejected.
+  - type: rss
+    name: Federal Register - small business grant notices
+    url: "https://www.federalregister.gov/api/v1/documents.rss?conditions[term]=%22small+business%22+grant&conditions[type][]=NOTICE&order=newest"
+    limit: 25
+
+  # Companies in this month's HN hiring thread that want contractors.
+  - type: hackernews
+    name: HN - hiring contractors
+    thread: who_is_hiring
+    query: contractor
+    limit: 40
+  - type: hackernews
+    name: HN - hiring freelancers
+    thread: who_is_hiring
+    query: freelance
+    limit: 40

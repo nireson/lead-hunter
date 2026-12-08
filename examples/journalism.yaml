@@ -3,9 +3,10 @@
 # Every source here is an RSS feed or a documented public API. Check each
 # site's terms before adding it, and prefer feeds over pages.
 profile:
-  name: Remote journalism leads
+  # Describe the kind of work. Pay and remote rules go under criteria, where code applies them.
+  name: Journalism leads
   description: |
-    Well-paid remote journalism and journalism-adjacent work: staff reporting and
+    Journalism and journalism-adjacent work: staff reporting and
     editing roles, freelance assignments, calls for pitches, fellowships, audio,
     data and audience jobs. Senior or specialized roles are a plus.
 
@@ -17,7 +18,7 @@ criteria:
   min_hourly_rate: 50          # USD/hour; salaries and per-word rates are normalized
   include_unknown_pay: true    # keep leads that don't state pay (flagged in the workbook)
   remote_only: true
-  lead_types: [fulltime, parttime, freelance, contract, call_for_pitches, fellowship]
+  lead_types: [fulltime, parttime, freelance, contract, call_for_pitches, fellowship, grant]
   min_confidence: 0.6
 
 llm:
@@ -30,19 +31,21 @@ http:
   min_delay_seconds: 2
 
 output:
-  path: output/journalism-leads-{date}.xlsx
+  path: "output/journalism-leads-{date}.xlsx"   # quote paths that contain {date}
 
 sources:
   # Job boards that publish RSS feeds.
   - type: rss
     name: JournalismJobs.com
     url: https://www.journalismjobs.com/job-listings.rss
+    limit: 40
 
   # Newsletters that round up jobs and calls for pitches (public Substack RSS).
   - type: substack
     publication: journojobs
   - type: substack
     publication: whatedswant
+    roundup: true   # weekly issues list dozens of calls for pitches; one lead each
 
   # Public Mastodon hashtag timelines. No account needed.
   - type: mastodon
