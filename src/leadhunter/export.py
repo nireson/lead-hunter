@@ -12,6 +12,7 @@ Sheets, in order:
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from openpyxl import Workbook
+from openpyxl.formatting.rule import DataBarRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
@@ -37,8 +39,9 @@ HEADER_ALIGN = Alignment(vertical="center", wrap_text=True)
 BAND_FILL = PatternFill(start_color="F3F6FA", end_color="F3F6FA", fill_type="solid")
 SECTION_FILL = PatternFill(start_color="DCE6F1", end_color="DCE6F1", fill_type="solid")
 LINK_FONT = Font(color="0563C1", underline="single")
-MUTED_FONT = Font(color="6B7280", italic=True)
-REPEAT_FONT = Font(color="9CA3AF")
+# Greys stay at 4.5:1 or better on white and on the band fill.
+MUTED_FONT = Font(color="5B6472", italic=True)
+REPEAT_FONT = Font(color="6B7280")
 LEFT_TOP = Alignment(vertical="top", horizontal="left")
 LEFT_TOP_WRAP = Alignment(vertical="top", horizontal="left", wrap_text=True)
 TOP = Alignment(vertical="top")
@@ -97,7 +100,10 @@ COLUMNS: list[Column] = [
     Column("Summary", 60, lambda lead: lead.summary, "wrap"),
 ]
 # Columns that are always empty on the 'Pay not stated' sheet.
-PAY_COLUMNS = ("Min $/hr", "Max $/hr", "How $/hr was figured")
+PAY_COLUMNS = ("Min $/hr", "Max $/hr", "Pay as stated", "How $/hr was figured")
+TAB_COLORS = {"Overview": NAVY, "Filtered out": "9CA3AF"}
+LEADS_TAB = "2E7D32"
+MAX_LINES = 4  # a wrapped cell shows at most this many lines before the row stops growing
 
 
 @dataclass
@@ -147,6 +153,7 @@ def write_workbook(
         _write_rejected(wb.create_sheet("Filtered out"), info.rejected)
     for ws in wb.worksheets:
         _print_setup(ws, repeat_header=ws.title != "Overview")
+        ws.sheet_properties.tabColor = TAB_COLORS.get(ws.title, LEADS_TAB)
     wb.active = 0
     wb.save(path)
     return path
@@ -177,6 +184,8 @@ def _header(ws: Worksheet, names: list[tuple[str, int]]) -> None:
 
 def _write_leads(ws: Worksheet, leads: list[Lead], hide: tuple[str, ...] = ()) -> None:
     _header(ws, [(c.name, c.width) for c in COLUMNS])
+    if leads and not any(lead.deadline for lead in leads):
+        hide = (*hide, "Deadline")
     for col, column in enumerate(COLUMNS, 1):
         if column.name in hide:
             ws.column_dimensions[get_column_letter(col)].hidden = True
@@ -220,6 +229,22 @@ def _write_leads(ws: Worksheet, leads: list[Lead], hide: tuple[str, ...] = ()) -
             if column.name == "Pay as stated" and not lead.pay_text:
                 cell.value = "Not stated"
                 cell.font = MUTED_FONT
+        ws.row_dimensions[row].height = _row_height(lead, hide)
+
+
+def _row_height(lead: Lead, hide: tuple[str, ...]) -> float:
+    """Fit wrapped text, so the sheet opens readable in apps that don't auto-size rows."""
+    lines = 1
+    for column in COLUMNS:
+        if column.kind != "wrap" or column.name in hide:
+            continue
+        text = str(column.get(lead) or "")
+        # About 1.1 characters per unit of column width in Calibri 11.
+        needed = sum(
+            max(1, math.ceil(len(part) / (column.width * 1.1))) for part in text.split("\n")
+        )
+        lines = max(lines, min(needed, MAX_LINES))
+    return 15.0 * lines + 4
 
 
 # --- overview -------------------------------------------------------------------
@@ -238,8 +263,6 @@ class _Sheet:
             cell = self.ws.cell(row=self.row, column=col, value=text)
             cell.font = Font(bold=True, color=NAVY)
             cell.fill = SECTION_FILL
-        for col in range(len(headers) + 2, 5):
-            self.ws.cell(row=self.row, column=col).fill = SECTION_FILL
         self.row += 1
 
     def line(self, *values: object, muted: bool = False) -> None:
@@ -253,10 +276,10 @@ class _Sheet:
 
 
 def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo) -> None:
-    ws.column_dimensions["A"].width = 46
-    ws.column_dimensions["B"].width = 16
+    ws.column_dimensions["A"].width = 42
+    ws.column_dimensions["B"].width = 26
     ws.column_dimensions["C"].width = 20
-    ws.column_dimensions["D"].width = 64
+    ws.column_dimensions["D"].width = 40
     ws.sheet_view.showGridLines = False
 
     out = _Sheet(ws)
@@ -276,6 +299,21 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
         muted=True,
     )
     ws["A2"].alignment = TOP  # one line that spills across, not a wrapped block
+
+    if leads:
+        # The first thing a reader wants: a few leads, before the run statistics.
+        out.section("Top leads", "Organization", "Pay", "Type")
+        for lead in leads[:TOP_LEADS]:
+            out.line(lead.title, lead.organization, _pay_summary(lead), lead.lead_type.label)
+            for col in (2, 3):
+                ws.cell(row=out.row - 1, column=col).alignment = LEFT_TOP_WRAP
+            link = ws.cell(row=out.row - 1, column=1)
+            link.hyperlink = strip_tracking(lead.best_url)
+            link.font = LINK_FONT
+            if not lead.pay_stated:
+                ws.cell(row=out.row - 1, column=3).font = MUTED_FONT
+        if len(leads) > TOP_LEADS:
+            out.line(f"... and {len(leads) - TOP_LEADS} more on the 'All leads' sheet.", muted=True)
 
     config, summary = info.config, info.summary
     if config is not None:
@@ -304,8 +342,9 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
             ("Opportunities the model found", summary.extracted),
             ("Meet your criteria", summary.after_criteria),
             ("After de-duplication", summary.after_dedupe),
-            ("After link check (kept)", summary.after_validation),
+            (_link_label(summary), summary.after_validation),
         ]
+        first_count = out.row
         previous: int | None = None
         for label, count in steps:
             # The model can find several leads in one roundup post, so the count can rise.
@@ -313,18 +352,15 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
             out.line(label, count, change)
             ws.cell(row=out.row - 1, column=3).number_format = SIGNED
             previous = count
-        if summary.after_validation:
-            out.line(
-                "Link check detail",
-                f"{summary.link_ok} OK",
-                f"{summary.link_flagged} flagged",
-                muted=True,
-            )
+        # Excel draws the funnel as bars inside the Count cells.
+        ws.conditional_formatting.add(
+            f"B{first_count}:B{out.row - 1}",
+            DataBarRule(start_type="num", start_value=0, end_type="max", color="9DB9DA"),
+        )
         if summary.llm_input_tokens:
             out.line(
                 "LLM tokens",
-                f"{summary.llm_input_tokens:,} in",
-                f"{summary.llm_output_tokens:,} out",
+                f"{summary.llm_input_tokens:,} in / {summary.llm_output_tokens:,} out",
                 muted=True,
             )
 
@@ -346,6 +382,24 @@ def _write_overview(ws: Worksheet, leads: list[Lead], title: str, info: RunInfo)
         out.section("Problems")
         for error in summary.errors:
             out.line(error)
+
+
+TOP_LEADS = 5
+
+
+def _pay_summary(lead: Lead) -> str:
+    low, high = _hourly(lead.pay_hourly_min), _hourly(lead.pay_hourly_max)
+    if high is not None and low is not None:
+        tilde = "~" if lead.pay_estimated else ""
+        span = f"${low:,.0f}" if low == high else f"${low:,.0f}-{high:,.0f}"
+        return f"{tilde}{span}/hr"
+    return lead.pay_text or "Not stated"
+
+
+def _link_label(summary: RunSummary) -> str:
+    if not summary.after_validation:
+        return "After link check (kept)"
+    return f"After link check ({summary.link_ok} OK, {summary.link_flagged} flagged)"
 
 
 # --- filtered out ----------------------------------------------------------------
