@@ -23,7 +23,7 @@
       "investigative",
       "housing"
     ],
-    "match_reason": "Senior remote reporting role; top of the salary range clears $50/hr.",
+    "match_reason": "Senior investigative reporting role at a news outlet.",
     "confidence": 0.95
   },
   "https://jobs.example.org/listing/1002-data-editor": {
@@ -50,7 +50,7 @@
       "data",
       "elections"
     ],
-    "match_reason": "Senior data journalism role, remote; pay not stated.",
+    "match_reason": "Data journalism role; fits the data work described.",
     "confidence": 0.8
   },
   "https://jobs.example.org/listing/1003-editorial-intern": {
@@ -74,7 +74,7 @@
     "deadline": null,
     "posted_on": null,
     "tags": [],
-    "match_reason": "Remote editorial role; entry level.",
+    "match_reason": "Editorial assistant role in a newsroom.",
     "confidence": 0.85
   },
   "https://jobs.example.org/listing/1004-metro-reporter": {
@@ -98,7 +98,7 @@
     "deadline": null,
     "posted_on": null,
     "tags": [],
-    "match_reason": "Pay fits but the job is onsite only.",
+    "match_reason": "Staff reporting role at a regional paper.",
     "confidence": 0.9
   },
   "https://careers.example-association.org/job/2001-audience-growth-editor": {
@@ -125,7 +125,7 @@
       "audience",
       "public media"
     ],
-    "match_reason": "Remote editor role, but the top of the range is just under $50/hr.",
+    "match_reason": "Copy editing role at a news publication.",
     "confidence": 0.9
   },
   "https://careers.example-association.org/job/2002-copy-chief": {
@@ -151,7 +151,7 @@
     "tags": [
       "editing"
     ],
-    "match_reason": "Remote editing work at $60/hr.",
+    "match_reason": "Freelance editing work for a newsroom.",
     "confidence": 0.85
   },
   "https://careers.example-association.org/job/2003-science-writer": {
@@ -177,7 +177,7 @@
     "tags": [
       "science"
     ],
-    "match_reason": "Remote contract writing at $70/hr.",
+    "match_reason": "Contract explainer writing for a publication.",
     "confidence": 0.85
   },
   "https://careers.example-association.org/members/2004-standards-editor": {
@@ -204,7 +204,7 @@
       "editing",
       "standards"
     ],
-    "match_reason": "Remote senior editing role at about $50/hr.",
+    "match_reason": "Senior editing role in a newsroom.",
     "confidence": 0.8
   },
   "https://social.example.net/@lanternaudio/113000000000000001": {
@@ -231,7 +231,7 @@
       "audio",
       "investigative"
     ],
-    "match_reason": "Remote contract audio work; top of range is $60/hr.",
+    "match_reason": "Contract audio production for a podcast.",
     "confidence": 0.85
   },
   "https://social.example.net/@somejournalist/113000000000000002": {
@@ -273,7 +273,7 @@
     "pay_currency": "USD",
     "pay_unit": "piece",
     "est_words_per_piece": 1200,
-    "est_hours_per_piece": 8,
+    "est_hours_per_piece": 12,
     "remote": "remote",
     "location": null,
     "deadline": null,
@@ -282,7 +282,7 @@
       "labor",
       "business"
     ],
-    "match_reason": "Paid call for pitches above the target rate.",
+    "match_reason": "Call for pitches from a magazine that buys freelance features.",
     "confidence": 0.75
   },
   "https://pitchdesk-example.substack.com/p/calls-for-pitches-nov-19": [
@@ -310,7 +310,7 @@
         "climate",
         "features"
       ],
-      "match_reason": "Reported features for a paying magazine, open to freelancers.",
+      "match_reason": "Reported features for a magazine, open to freelancers.",
       "confidence": 0.85
     },
     {
@@ -354,8 +354,8 @@
       "pay_max": 900,
       "pay_currency": "USD",
       "pay_unit": "piece",
-      "est_words_per_piece": 1800,
-      "est_hours_per_piece": 10,
+      "est_words_per_piece": 1500,
+      "est_hours_per_piece": 15,
       "remote": "remote",
       "location": null,
       "deadline": "2026-12-12",
@@ -364,7 +364,7 @@
         "travel",
         "essays"
       ],
-      "match_reason": "Paid freelance essays with a clear rate and deadline.",
+      "match_reason": "Freelance personal essays for a publication.",
       "confidence": 0.85
     },
     {
