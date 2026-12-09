@@ -8,7 +8,7 @@ From the real 2026-12-08 run for a small Southern California site-work contracto
 - Sidewalk Repair Program, Package 88 (LA Public Works), due Dec 9
 - NWS Hanford weather office landscaping (NOAA), due Dec 15
 
-Replay that run on your machine, offline, with no API key:
+Replay that run on your machine, offline, with no API key (add `--html board.html` for the board):
 
 ```bash
 git clone https://github.com/nireson/lead-hunter.git && cd lead-hunter && uv sync
@@ -16,6 +16,20 @@ uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshot
 ```
 
 Want it set up for your business? See [Want this for your team?](#want-this-for-your-team)
+
+Live demo: [docs/demo/](docs/demo/) (will be published on GitHub Pages). It is the board below, built by the tool from the committed 2026-12-08 run; open `docs/demo/index.html` in a browser. A [video-studio board](docs/demo/video-studio.html) sits beside it.
+
+![The lead board for the real 2026-12-08 site-contractor run: nine open bids with fit, due date, agency and the model's reason, plus counts by source and what was filtered out](docs/board-desktop.png)
+
+<img src="docs/board-phone.png" alt="The same board on a phone: each lead is a card with its fit, due date and reason" width="240">
+
+Every run can write that board with `--html board.html`: sortable and filterable, each lead's reason and a link to the real public listing, and a header with counts by source and why items were dropped. It is one static file with no server.
+
+![Terminal: the real video-studio run from the 2026-12-08 snapshot, with counts per source and the funnel from 32 notices to 5 leads](docs/terminal-run.png)
+
+*Terminal output of the real command, replayed offline from the committed snapshot (SAM.gov, Grants.gov, NYC City Record, LA RAMP data and the recorded qwen3.5:9b answers); nothing fetched live.*
+
+The Excel workbook below is the same run in spreadsheet form.
 
 ![Six steps of the real 2026-12-08 site-contractor run: the config, the run in a terminal, the All leads sheet, the Overview's top leads, the funnel and per-source counts, and the Filtered out sheet](docs/demo.gif)
 

@@ -20,6 +20,7 @@ from leadhunter.extract import ExtractionAborted, Extractor, ReplayExtractor, ma
 from leadhunter.fixtures import FixtureTransport
 from leadhunter.http import PoliteClient
 from leadhunter.pipeline import OutputError, RunOptions, RunResult, run_pipeline
+from leadhunter.report import write_html
 from leadhunter.state import SeenStore, config_scope
 
 DEMO_NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
@@ -154,6 +155,14 @@ def _apply_ollama(config: AppConfig, model: str | None) -> None:
     help="With --from-snapshot and --ollama: save the model's answers into the snapshot "
     "so the run can be replayed offline.",
 )
+@click.option(
+    "--html",
+    "html_path",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=None,
+    help="Also write a single-file HTML lead board (sortable, filterable, with the reason "
+    "for each score and what was filtered out). Overwritten each run.",
+)
 @ollama_option
 @verbose_option
 def run(
@@ -165,6 +174,7 @@ def run(
     strict: bool,
     snapshot_dir: Path | None,
     record: bool,
+    html_path: Path | None,
     ollama_model: str | None,
 ) -> None:
     """Collect, extract, filter and export leads.
@@ -175,8 +185,12 @@ def run(
     config = _load(config_path)
     _apply_ollama(config, ollama_model)
     _require_sources(config)
+    if html_path is not None and collect_only:
+        raise click.ClickException("--html needs a model run; drop --collect-only.")
     if snapshot_dir is not None:
-        _run_snapshot(config, config_path, snapshot_dir, output, ollama_model, record, collect_only)
+        _run_snapshot(
+            config, config_path, snapshot_dir, output, ollama_model, record, collect_only, html_path
+        )
         return
     if record:
         raise click.ClickException("--record only works with --from-snapshot.")
@@ -218,6 +232,7 @@ def run(
         if store is not None:
             store.close()
     _report(result, collect_only=collect_only, seconds=time.monotonic() - started)
+    _write_board(result, config, html_path, now=None)
 
     s = result.summary
     sources = len(config.enabled_sources)
@@ -233,6 +248,7 @@ def _run_snapshot(
     ollama_model: str | None,
     record: bool,
     collect_only: bool,
+    html_path: Path | None = None,
 ) -> None:
     """Run a config against a saved snapshot: same code path, files instead of the network."""
     manifest_path = snapshot_dir / "snapshot.json"
@@ -303,6 +319,7 @@ def _run_snapshot(
     started = time.monotonic()
     result = _run_async(go)
     _report(result, collect_only=collect_only, seconds=time.monotonic() - started)
+    _write_board(result, config, html_path, now=now, model_label=model_label)
     recorder = getattr(extractor, "recorder", None)
     if record and recorder is not None:
         answers_path.parent.mkdir(parents=True, exist_ok=True)
@@ -318,6 +335,28 @@ def _run_snapshot(
         click.echo(click.style(f"Saved {len(recorder)} answers to {answers_path}", fg="green"))
     if result.summary.failed_batches:
         raise SystemExit(1)
+
+
+def _write_board(
+    result: RunResult,
+    config: AppConfig,
+    html_path: Path | None,
+    *,
+    now: datetime | None,
+    model_label: str | None = None,
+) -> None:
+    if html_path is None or not result.summary.output_path:
+        return
+    write_html(
+        html_path,
+        result.leads,
+        result.rejected,
+        result.summary,
+        title=config.profile.name,
+        generated=now or result.summary.started_at,
+        model_label=model_label or config.llm.label,
+    )
+    click.echo(click.style(f"Wrote {html_path}", fg="green", bold=True))
 
 
 @main.command()

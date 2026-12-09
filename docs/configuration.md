@@ -62,7 +62,7 @@ uv run lead-hunter demo            # fictional journalism sample, offline
 uv run lead-hunter demo --agency   # fictional agency sample, offline
 ```
 
-`run` flags: `-o PATH` (an existing file is never overwritten; `-2` is added), `--no-validate`
+`run` flags: `-o PATH` (an existing file is never overwritten; `-2` is added), `--html PATH` (also write a single-file HTML lead board; rebuilt each run), `--no-validate`
 (skip the link check), `--no-state` (ignore the seen cache), `--strict` (exit 1 if any source
 fails, not only all of them), `--record` (with `--from-snapshot` and `--ollama`, save the answers
 for offline replay), `-v` (log each step and why each lead was dropped). A run exits with status
