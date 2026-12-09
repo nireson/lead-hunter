@@ -345,8 +345,10 @@ def _write_board(
     now: datetime | None,
     model_label: str | None = None,
 ) -> None:
-    if html_path is None or not result.summary.output_path:
+    if html_path is None:
         return
+    # Even when the run stopped early (nothing new to send to the model), write the board,
+    # so a stale one from an earlier run is replaced by the empty state.
     write_html(
         html_path,
         result.leads,

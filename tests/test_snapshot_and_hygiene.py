@@ -77,6 +77,57 @@ def test_scrub_keeps_what_a_bidder_needs() -> None:
     assert scrub_contacts(text) == text
 
 
+OBFUSCATED_CASES = [
+    ("write jane (at) example (dot) com today", "write [email removed] today"),
+    ("write jane [at] example [dot] com today", "write [email removed] today"),
+    ("write jane{at}example{dot}com today", "write [email removed] today"),
+    ("write jane @ example.com today", "write [email removed] today"),
+    ("write jane\uff20example.com today", "write [email removed] today"),
+    ("write ja\u200bne@exam\u200bple.com today", "write [email removed] today"),
+    ("write jane@example\uff0ecom today", "write [email removed] today"),
+    ("call 5551234567 today", "call [phone removed] today"),
+    ("call 1-5551234567 today", "call [phone removed] today"),
+    ("call 555\u2011123\u20114567 today", "call [phone removed] today"),
+    ("call 555\u2010123\u20104567 today", "call [phone removed] today"),
+    ('<a href="tel:+1-555-123-4567">x</a>', '<a href="[phone removed]">x</a>'),
+    ("tel:5551234567", "[phone removed]"),
+    ("call +44 20 7946 0958 today", "call [phone removed] today"),
+    ("call +49 30 1234567 today", "call [phone removed] today"),
+    ("call +61 2 9876 5432 today", "call [phone removed] today"),
+    ("call +44 (0)20 7946 0958 today", "call [phone removed] today"),
+    ("call +33.1.23.45.67.89 today", "call [phone removed] today"),
+]
+
+
+@pytest.mark.parametrize(("raw", "expected"), OBFUSCATED_CASES)
+def test_scrub_removes_obfuscated_and_international_contacts(raw: str, expected: str) -> None:
+    assert scrub_contacts(raw) == expected
+    assert not has_contacts(scrub_contacts(raw))
+    assert has_contacts(raw)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Estimated value $1,234,567,890 over five years",
+        "Award of $5551234567 total",
+        '"pin": "8572700023", "request_id": "20261123019"',
+        "Offers due 12/15/2026 and 2026-12-15; period 2025-2030",
+        "Solicitation W912DY-26-R-0012 and 36C26227Q0089, NAICS 561730",
+        "Site at 1166 Athens Tech Dr, Elberton, GA 30635 and 30635-1234",
+        "Founded in 1998; FY2026 budget; 2,500 sq ft; 10-15 days",
+        "Meeting @ 3pm, see us at example.com or the at-large seat",
+        "Grant No. 1234567890123 and PIN 0123456789",
+        "Pages 12 \u2013 40 and range 3\u20145",
+        "Call the Federal Service Desk; tel numbers are not listed",
+        "Priority +5 points, +10 percent bonus, +2 extra",
+    ],
+)
+def test_scrub_leaves_ordinary_numbers_and_text_alone(text: str) -> None:
+    assert scrub_contacts(text) == text
+    assert not has_contacts(text)
+
+
 def test_committed_snapshot_and_fixtures_hold_no_emails_or_phone_numbers() -> None:
     paths = [*SNAPSHOT.rglob("*.*"), *(ROOT / "tests" / "fixtures" / "real").glob("*")]
     assert paths

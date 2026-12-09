@@ -6,6 +6,7 @@ Every value from a feed or the model is escaped, and only http(s) links are made
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from datetime import UTC, date, datetime
 from html import escape
@@ -17,6 +18,8 @@ from leadhunter.export import STAGE_ORDER, due_label
 from leadhunter.filters import strip_tracking
 from leadhunter.models import Lead, Rejection, RunSummary
 from leadhunter.scrub import scrub_contacts
+
+_SLOT = re.compile(r"\{\{(\w+)\}\}")
 
 STAGE_TEXT = {
     "closed": ("Closed", "past the due date the source itself gives, so the model never saw it"),
@@ -214,16 +217,27 @@ def render_html(
     if dated_note:
         meta.append(dated_note)
     empty = "" if rows else "<p class='empty'>No open leads matched this time.</p>"
-    return (
-        PAGE.replace("{{title}}", _e(title))
-        .replace("{{meta}}", _e(" | ".join(meta)))
-        .replace("{{summary}}", _summary_block(leads, rejected, summary))
-        .replace("{{sources}}", options_s)
-        .replace("{{types}}", options_t)
-        .replace("{{rows}}", rows)
-        .replace("{{empty}}", empty)
-        .replace("{{rejected}}", _rejected_block(rejected))
+    return _fill(
+        PAGE,
+        {
+            "title": _e(title),
+            "meta": _e(" | ".join(meta)),
+            "summary": _summary_block(leads, rejected, summary),
+            "sources": options_s,
+            "types": options_t,
+            "rows": rows,
+            "empty": empty,
+            "rejected": _rejected_block(rejected),
+        },
     )
+
+
+def _fill(template: str, parts: dict[str, str]) -> str:
+    """Fill every {{slot}} in one pass, so inserted text is never re-scanned for slots.
+
+    An unknown slot name raises KeyError rather than leaving a stray {{name}} in the page.
+    """
+    return _SLOT.sub(lambda m: parts[m.group(1)], template)
 
 
 def write_html(path: Path, *args: object, **kwargs: object) -> Path:

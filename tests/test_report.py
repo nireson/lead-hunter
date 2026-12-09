@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import re
 from datetime import date
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from conftest import make_lead
@@ -129,3 +131,138 @@ def test_funnel_counts_off_topic_dropped_at_collection() -> None:
     summary = RunSummary(raw_leads=5, source_stats={"A": SourceStats(leads=5, off_keywords=7)})
     page = render_html([], [], summary, title="T", generated=TODAY)
     assert "12 seen, 7 off topic dropped at collection" in page
+
+
+# --- template filling, links and escaping ------------------------------------------------
+
+
+def test_slot_text_is_not_rescanned_for_other_slots() -> None:
+    """Text put into one {{slot}} must never be treated as another slot (F1)."""
+    lead = make_lead(title="Reporter {{rejected}} tail", url="https://e.org/1")
+    rej = [Rejection(stage="closed", reason="r", title="Old")]
+    html = render_html([lead], rej, None, generated=TODAY)
+    assert "Reporter {{rejected}} tail".lower() in html.lower()
+    assert html.count('<details class="dropped">') == 1
+    row = html[html.index('<tr data-search="') :].split(">", 1)[0]
+    assert "<" not in row[len('<tr data-search="') :]
+
+
+def test_source_name_that_looks_like_a_slot_stays_text() -> None:
+    """A config source named {{rows}} must not pull feed markup into an attribute (F2)."""
+    lead = make_lead(
+        title="T", source="{{rows}}", url="https://e.org/1", match_reason='x" onclick="y'
+    )
+    html = render_html([lead], [], None, generated=TODAY)
+    assert '<option value="{{rows}}">{{rows}}</option>' in html
+    assert '<option value="<' not in html
+    body = html.split("</style>", 1)[1].split("<script>", 1)[0]
+    assert not any(
+        "onclick=" in re.sub(r'"[^"]*"', '""', t) for t in re.findall(r"<[a-z][^>]*>", body)
+    )
+
+
+def test_unknown_slot_fails_loudly() -> None:
+    from leadhunter import report
+
+    with pytest.raises(KeyError):
+        report._fill("<p>{{nope}}</p>", {"title": "x"})
+
+
+def test_every_link_is_noopener_noreferrer() -> None:
+    html = _page()
+    anchors = re.findall(r"<a [^>]*>", html)
+    assert anchors
+    for tag in anchors:
+        assert 'target="_blank"' in tag and 'rel="noopener noreferrer"' in tag, tag
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "javascript:alert(1)",
+        "JaVaScRiPt:alert(1)",
+        "  javascript:alert(1)",
+        "\tjava\nscript:alert(1)",
+        "java\x00script:alert(1)",
+        "\x01javascript:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "DATA:text/html;base64,AAAA",
+        "vbscript:msgbox(1)",
+        " VBScript:msgbox(1)",
+    ],
+)
+def test_dangerous_schemes_are_never_links(bad: str) -> None:
+    lead = make_lead(title="Lead", url=bad)
+    rej = [Rejection(stage="closed", reason="r", title="Old", url=bad)]
+    html = render_html([lead], rej, None, generated=TODAY)
+    assert "<a " not in html.split("<main>", 1)[1].split("<footer>", 1)[0]
+    assert not re.search(r'href="[^"]*(?:script|data):', html, re.I)
+
+
+def test_quotes_in_urls_and_titles_cannot_break_out_of_attributes() -> None:
+    payload = "x\" onmouseover=\"alert(1)' autofocus='"
+    lead = make_lead(
+        title=payload, url=f"https://e.org/a?q={payload}", organization=payload, source=payload
+    )
+    rej = [
+        Rejection(stage="closed", reason=payload, title=payload, url=f"https://e.org/b?q={payload}")
+    ]
+    html = render_html([lead], rej, None, title=payload, generated=TODAY)
+    assert "&quot;" in html and "&#x27;" in html
+    # No tag anywhere may carry an attribute the page did not put there.
+    for tag in re.findall(r"<[a-zA-Z][^>]*>", html.split("<script>")[0].split("</style>")[1]):
+        assert "onmouseover=" not in re.sub(r'"[^"]*"', '""', tag), tag
+        assert " autofocus" not in re.sub(r'"[^"]*"', '""', tag), tag
+
+
+def test_hostile_text_in_every_field_is_escaped_with_visible_result() -> None:
+    evil = '<img src=x onerror=alert(1)> "q"'
+    lead = make_lead(title="T", match_reason=evil, tags=[evil], organization="O")
+    rej = [Rejection(stage="model", reason=evil, title=evil, organization=evil)]
+    html = render_html([lead], rej, None, title=evil, generated=TODAY)
+    assert "<img" not in html
+    escaped = "&lt;img src=x onerror=alert(1)&gt; &quot;q&quot;"
+    assert html.count(escaped) >= 5  # reason, tag line, rejection reason/title/org, page title
+
+
+def test_page_script_never_writes_markup() -> None:
+    script = _page().split("<script>", 1)[1].split("</script>", 1)[0]
+    for banned in (
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "Function(",
+    ):
+        assert banned not in script
+
+
+def test_page_is_self_contained() -> None:
+    html = _page()
+    assert " src=" not in html.lower()
+    assert "@import" not in html and "url(" not in html.lower()
+    for tag in re.findall(r"<(?:a|link|img|iframe|form)\b[^>]*>", html):
+        if tag.startswith("<a "):
+            assert 'class="listing"' in tag or "<a href=" in tag
+        else:
+            raise AssertionError(tag)
+    hrefs = re.findall(r'href="([^"]*)"', html)
+    listing_urls = {"https://sam.gov/opp/1/view", "https://example.org/2", "https://x.org/o"}
+    assert set(hrefs) <= listing_urls
+    assert re.search(r"https?://", re.sub(r'href="[^"]*"', "", html)) is None
+
+
+def test_html_board_is_written_even_when_pipeline_returns_early(tmp_path: Path) -> None:
+    """A run with nothing to send (no output_path) still replaces the stale board (F4)."""
+    from leadhunter.cli import _write_board
+    from leadhunter.config import load_config
+    from leadhunter.pipeline import RunResult
+
+    board = tmp_path / "board.html"
+    board.write_text("STALE")
+    config = load_config(ROOT / "examples/site-contractor.yaml")
+    _write_board(RunResult(summary=RunSummary()), config, board, now=None)
+    html = board.read_text()
+    assert "STALE" not in html
+    assert "No open leads matched" in html
