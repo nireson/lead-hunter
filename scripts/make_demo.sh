@@ -3,8 +3,9 @@
 #
 # Everything shown comes from the committed public-data snapshot in
 # snapshots/2026-12-08 (SAM.gov, Grants.gov, NYC City Record, LA RAMP; see
-# SOURCES.md), replayed offline with the qwen3.5:9b answers recorded when the
-# configs were run live on that date. Nothing is fetched and no model is called.
+# SOURCES.md), replayed offline with the claude-haiku-5-5 answers recorded on
+# 2026-12-09. Nothing is fetched and no model is called. The qwen3.5:9b answers
+# (recorded 2026-12-08) replay with --answers qwen3.5-9b and land in samples/qwen/.
 # To refresh the snapshot itself, run scripts/fetch_snapshot.py first.
 #
 # Needs: uv, ffmpeg, and Google Chrome or Chromium (set CHROME=/path/to/chrome).
@@ -27,13 +28,18 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 site="samples/site-contractor-$DAY.xlsx"
 video="samples/video-studio-$DAY.xlsx"
-mkdir -p samples docs
+mkdir -p samples/qwen docs
 
 # Replay both trade configs from the snapshot (about a second each).
 uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot "$SNAP" \
   -o "$site" > "$work/terminal.txt"
 uv run lead-hunter run -c examples/video-studio.yaml --from-snapshot "$SNAP" \
   -o "$video" > /dev/null
+# The same two runs on the local qwen3.5:9b answers, kept beside them for comparison.
+uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot "$SNAP" \
+  --answers qwen3.5-9b -o "samples/qwen/site-contractor-$DAY.xlsx" > /dev/null
+uv run lead-hunter run -c examples/video-studio.yaml --from-snapshot "$SNAP" \
+  --answers qwen3.5-9b -o "samples/qwen/video-studio-$DAY.xlsx" > /dev/null
 # Show the default output path in the screenshot rather than samples/.
 sed -i.bak "s#Wrote .*#Wrote output/site-contractor-snapshot-$DAY.xlsx#" "$work/terminal.txt"
 
@@ -96,13 +102,13 @@ render yaml "$work/site-contractor.yaml" "$work/f1.html" --name "examples/site-c
   --caption "1/6 The setup: who you are, and which public bid sources to read"
 render terminal "$work/terminal.txt" \
   "lead-hunter run -c examples/site-contractor.yaml --from-snapshot $SNAP" "$work/f2.html" \
-  --caption "2/6 A real run: SAM.gov and LA bids from $DAY, with the model answers recorded that day"
+  --caption "2/6 A real run: SAM.gov and LA bids from $DAY, with the Claude answers recorded 2026-12-09"
 render sheet "$site" "All leads" "$work/f3.html" --cols 6 --plain \
   --caption "3/6 The workbook: open bids for site work, soonest due first"
 render sheet "$site" "Overview" "$work/f4.html" --rows $((criteria_row - 1)) --cols 5 --plain \
   --caption "4/6 The Overview opens first, with the top leads"
 render sheet "$site" "Overview" "$work/f5.html" --rows "${funnel_row}-$((bytype_row - 2))" \
-  --cols 4 --plain --caption "5/6 How 34 notices became 9 leads, and which source each came from"
+  --cols 4 --plain --caption "5/6 How 34 notices became 8 leads, and which source each came from"
 render sheet "$site" "Filtered out" "$work/f6.html" --rows "$filtered_last" --cols 3 --plain \
   --caption "6/6 Closed bids and older copies of amended notices are dropped in code, with the reason"
 

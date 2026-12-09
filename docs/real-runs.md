@@ -6,16 +6,20 @@ Everything here comes from public government data. Sources, licenses and retriev
 ## The 2026-12-08 snapshot runs
 
 On 2026-12-08 I downloaded the sources for two trade configs with `scripts/fetch_snapshot.py`
-(retrieved 22:41 UTC). Then I ran both configs on that snapshot with `qwen3.5:9b` through local
-Ollama, using `--record` to save the model's answers. The snapshot and the answers are committed,
-so anyone can replay the runs offline and get the same counts:
+(retrieved 22:41 UTC). I ran both configs on that snapshot twice: on 2026-12-08 with `qwen3.5:9b`
+through local Ollama, and on 2026-12-09 with Claude Haiku 5.5 (`claude-haiku-5-5`) through the
+Anthropic API, both with `--record` to save the model's answers. The snapshot and both sets of
+answers are committed, so anyone can replay either run offline and get the same counts:
 
 ```bash
 uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08
 uv run lead-hunter run -c examples/video-studio.yaml --from-snapshot snapshots/2026-12-08
+# the local-model run, for comparison
+uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08 --answers qwen3.5-9b
 ```
 
-CI runs both commands on every push. The workbooks are in `samples/`.
+CI runs both Claude replays on every push. The workbooks are in `samples/` (Claude) and
+`samples/qwen/`; the boards are in `docs/demo/` and `docs/demo/qwen/`.
 
 | | [Site contractor](../examples/site-contractor.yaml) | [Video studio](../examples/video-studio.yaml) |
 | --- | ---: | ---: |
@@ -24,52 +28,85 @@ CI runs both commands on every push. The workbooks are in `samples/`.
 | Closed per source (dropped before the model) | 3 | 11 |
 | Re-posts folded into the newest notice | 19 | 5 |
 | Sent to the model | 12 | 16 |
-| Kept | 9 | 5 |
-| Rows on Filtered out | 132 | 318 |
-| Workbook | [site-contractor-2026-12-08.xlsx](../samples/site-contractor-2026-12-08.xlsx) | [video-studio-2026-12-08.xlsx](../samples/video-studio-2026-12-08.xlsx) |
+| Kept, Claude Haiku 5.5 | 8 | 6 |
+| Kept, qwen3.5:9b | 9 | 5 |
+| Rows on Filtered out (Claude) | 133 | 317 |
 
 Most Filtered out rows are items that didn't match a source's keywords: LA RAMP lists about 200
 open bids, and only a handful are site work or media.
 
+## Claude Haiku 5.5 against qwen3.5:9b
+
+Same 28 items, same prompt, same code. Only the model changed.
+
+| | Claude Haiku 5.5 | qwen3.5:9b (local) |
+| --- | --- | --- |
+| Tokens, site contractor | 14,086 in / 6,210 out (2 calls) | 8,290 in / 4,644 out |
+| Tokens, video studio | 15,333 in / 5,593 out (2 calls) | 8,907 in / 5,103 out |
+| Cost per run | $0.0045 and $0.0043 | $0 (local) |
+| Run time, site contractor | 25 s | 80 s |
+| Run time, video studio | 22 s | 86 s |
+
+Claude's cost is at $0.10 per million input and $0.50 per million output tokens; no prompt
+caching was used, so there were no cache tokens. The two runs together cost $0.0088. The qwen
+tokens and times are from unrecorded reruns on 2026-12-09 of the same items on my laptop
+(they kept 9 and 5 again, the same counts as the recorded run); Ollama counts tokens with
+its own tokenizer, so the token columns are not like for like.
+
+The two models agreed on 22 of 28 items. The six they split on:
+
+- **Riverside National Cemetery grounds maintenance:** Claude turned it down because the notice
+  is set aside for service-disabled veteran-owned businesses; qwen kept it. Claude's reason is a
+  real catch, though whether it matters depends on whether this contractor qualifies.
+- **Brush clearance RFQ (LA County Fire):** Claude kept it, qwen turned it down. Claude is right;
+  this is the one clear miss in the qwen run.
+- **Baldwin Vista Green Streets task order:** Claude turned it down as probably consultant work
+  (60% confidence); qwen kept it. Debatable either way.
+- **Video studio, three items:** Claude kept the VA's "Veteran Outreach Advertising Service" even
+  though its own reason says the work is billboard placement, kept NEH "Public Humanities
+  Projects" while noting that for-profit eligibility isn't stated, and turned down the Port of
+  Long Beach media consulting RFQ because it was due that day. qwen did the opposite on each.
+
+Both kept the NEA Jazz Masters concert grant although it is open only to nonprofits; both
+reasons say so. Beyond the counts, the difference I noticed is that qwen scored most items
+95% while Claude's confidence ran from 60% to 90% and its reasons pointed at facts in the notice
+(set-aside, eligibility, due date). Haiku's single wrong keep (billboards) contradicts its own
+reason, so a model that explains itself still needs the Filtered out check.
+
 ## Hand check
 
-I read every kept lead and every lead the model turned down, using the workbook's title, summary
+I read every kept lead and every lead each model turned down, using the workbook's title, summary
 and why columns and the notice text in the snapshot.
 
-**Site contractor: 9 of 9 kept leads are on target.** In sort order:
+**Site contractor, Claude: 8 of 8 kept leads are on target.** Brush clearance (LA County Fire,
+Dec 8), Sidewalk Repair Package 88 (Dec 9), Humboldt Pacific Crest Trail bridge replacement
+(Dec 11), ANF Suppression Damage Chantry road and picnic-area repair (Dec 15), NWS Hanford
+landscaping (Dec 15), Stanislaus building decommissioning (Jan 4), and the two LA County
+qualifications lists, landscape and grounds and street sweeping (May 14). It turned down 4: the
+Coast Guard marine work and the school seismic project (both right), Riverside (set-aside,
+defensible) and Baldwin Vista (debatable).
 
-1. Grounds maintenance services for Riverside National Cemetery (VA, due Dec 9)
-2. Sidewalk Repair Program, Package No. 88 (LA Public Works, Dec 9)
-3. Humboldt Pacific Crest Trail bridge replacement (Forest Service, Bridgeport CA, Dec 11)
-4. ANF Suppression Damage Chantry: road and picnic-area repair in Angeles National Forest (Dec 15)
-5. NWS Weather Forecast Office Hanford landscaping (NOAA, Dec 15)
-6. Forest-wide building decommissioning, Stanislaus National Forest (Jan 4)
-7. Baldwin Vista Green Streets task order (LA Public Works, Jan 5)
-8. Landscape and grounds maintenance qualifications list (LA County, May 14)
-9. Street sweeping qualifications list (LA County, May 14)
+**Site contractor, qwen3.5:9b: 9 of 9 kept leads are on target,** including Riverside and
+Baldwin Vista, and it wrongly turned down the brush-clearance RFQ, filed as "you may not be
+eligible" because it was a pre-qualification bid. In an earlier run on the same items that I
+didn't record, qwen kept 11, so a 9B model's answers can vary between runs.
 
-It turned down 3. Two were right: Coast Guard navigation-aid repair (marine work) and a
-design-build school seismic project. One was wrong: LA County Fire's "Brush Clearance, Weed and
-Refuse Abatement" RFQ, filed as "you may not be eligible" because it was a pre-qualification bid.
-Brush clearance is exactly this contractor's work. In an earlier run on the same items that I
-didn't record, the model kept 11, so a 9B model's answers vary from run to run.
+**Video studio, Claude: 3 of 6 are what the profile asks for, 3 are a stretch.** Worth a look:
+Ginnie Mae strategic communications (HUD sources-sought notice that names video and media work),
+the Housing Authority of LA's communications and marketing RFQ, and the NEH Media Projects
+forecast. The stretches: the NEA Jazz Masters grant (nonprofits only), NEH Public Humanities
+Projects (eligibility unstated) and the VA billboard ad buy.
 
-**Video studio: 3 of 5 are what the profile asks for, 2 are a stretch.** Worth a look: Ginnie
-Mae strategic communications (HUD sources-sought notice that names video and media work), the
-Housing Authority of LA's communications and marketing RFQ, and the NEH Media Projects forecast
-(the profile says joining as the production partner counts). The stretches: Port of Long Beach
-"Strategic Media Consulting and Crisis Communication" is PR consulting more than production, and
-the NEA Jazz Masters concert grant is open only to nonprofits. The model's why column says so for
-the NEA grant, but it kept it anyway.
-
-Of the 11 it turned down, I'd question one: the VA's "Veteran Outreach Advertising Service",
-rejected as billboards only. Federal video work is thin: the one clear federal video lead, DTRA
-DOCUSERIES, was posted three times and closed Dec 4, so the code dropped it before the model saw
-it.
+**Video studio, qwen3.5:9b: 3 of 5 are what the profile asks for, 2 are a stretch** (the NEA
+grant and Port of Long Beach crisis-communications consulting, which is PR more than production).
+Of the 11 it turned down, I'd question the VA outreach advertising rejection as billboards only,
+which Claude kept for the same reason it should have rejected. Federal video work is thin: the one
+clear federal video lead, DTRA DOCUSERIES, was posted three times and closed Dec 4, so the code
+dropped it before the model saw it.
 
 Publishers behind the kept leads: SAM.gov (federal agencies), LA RAMP (City and County of Los
 Angeles, Port of Long Beach, HACLA) and Grants.gov. NYC City Record contributed items but no kept
-lead; its one media item left after the filters was an outreach contract the model rejected.
+lead.
 
 ## Earlier live runs (counts only)
 
@@ -96,7 +133,9 @@ here and they can't be replayed.
 
 ## What a run costs
 
-A local model costs nothing per run. For Claude, the agency run above used about 16,000 input and
-9,000 output tokens on qwen (Claude's tokenizer counts differently); multiply by the current
-per-token price of the model you pick. `llm.max_items_per_run` caps how many posts one run sends
-to the model.
+A local model costs nothing per run. The two recorded Claude Haiku 5.5 runs above cost about
+$0.0045 each (12 and 16 items, two calls apiece) at $0.10 per million input and $0.50 per million
+output tokens; that is roughly 1,300 to 1,700 tokens per item, input and output together, so a daily run of 100
+new items would be a few cents. Claude's tokenizer counted about 1.7 times qwen's input tokens for
+the same text. Check current prices before budgeting. `llm.max_items_per_run` caps how many posts
+one run sends to the model, and the per-call token counts are in the recorded answers files.

@@ -298,10 +298,63 @@ def test_no_pay_means_no_pay_text() -> None:
     assert lead.pay_stated is False and lead.pay_text is None
 
 
-def test_missing_api_key_is_a_clear_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    with pytest.raises(ExtractionAborted, match="ANTHROPIC_API_KEY is not set"):
-        ClaudeExtractor(LLMSettings(), Profile(), Criteria())
+def test_no_api_key_env_leaves_credentials_to_the_sdk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No api_key= is passed unless llm.api_key_env names a variable."""
+    import anthropic
+
+    seen: dict[str, Any] = {}
+
+    class FakeClient:
+        def __init__(self, **kwargs: Any) -> None:
+            seen.update(kwargs)
+
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", FakeClient)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "from-env-not-real")
+    ClaudeExtractor(LLMSettings(), Profile(), Criteria())
+    assert seen == {}  # the SDK reads ANTHROPIC_API_KEY or the `ant` login itself
+
+    monkeypatch.setenv("MY_KEY", " custom-not-real ")
+    ClaudeExtractor(LLMSettings(api_key_env="MY_KEY"), Profile(), Criteria())
+    assert seen == {"api_key": "custom-not-real"}
+
+
+def test_named_api_key_env_that_is_unset_is_a_clear_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("MY_KEY", raising=False)
+    with pytest.raises(ExtractionAborted, match="MY_KEY is not set"):
+        ClaudeExtractor(LLMSettings(api_key_env="MY_KEY"), Profile(), Criteria())
+
+
+class _NoCredsMessages:
+    async def create(self, **kwargs: Any) -> Any:
+        raise TypeError("Could not resolve authentication method. Expected one of api_key ...")
+
+    count_tokens = create
+
+
+class _NoCredsClient:
+    messages = _NoCredsMessages()
+
+
+async def test_sdk_credential_error_shows_how_to_sign_in() -> None:
+    extractor = ClaudeExtractor(LLMSettings(), Profile(), Criteria(), client=_NoCredsClient())
+    with pytest.raises(ExtractionAborted, match="ANTHROPIC_API_KEY or run 'ant auth login'"):
+        await extractor.preflight()
+    with pytest.raises(ExtractionAborted, match="ant auth login"):
+        await extractor.extract(hn_leads())
+
+
+async def test_unrelated_type_error_is_not_swallowed() -> None:
+    class Boom:
+        class messages:
+            @staticmethod
+            async def create(**kwargs: Any) -> Any:
+                raise TypeError("something else")
+
+    extractor = ClaudeExtractor(LLMSettings(), Profile(), Criteria(), client=Boom())
+    with pytest.raises(TypeError, match="something else"):
+        await extractor.extract(hn_leads())
 
 
 def _openai_reply(content: str, finish: str = "stop") -> dict[str, Any]:
@@ -423,6 +476,14 @@ async def test_real_sdk_client_round_trip_without_network() -> None:
     assert seen["body"]["output_config"]["format"]["type"] == "json_schema"
     assert [lead.organization for lead in leads] == ["Example Logistics"]
     assert extractor.output_tokens == 250
+    assert extractor.usage_log == [
+        {
+            "input_tokens": 900,
+            "output_tokens": 250,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+        }
+    ]
 
 
 def _sdk_returning(status: int) -> Any:

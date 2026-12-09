@@ -67,14 +67,19 @@ def test_config_with_no_sources_fails_check(tmp_path: Path) -> None:
     assert "No enabled sources" in result.output
 
 
-def test_run_without_api_key_fails_before_fetching(
+def test_run_without_credentials_fails_before_fetching(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """No key and no `ant` login: the SDK finds nothing, and the run says what to do."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))  # no profile or credentials file here
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "anthropic"))
     result = CliRunner().invoke(
         main, ["run", "-c", str(ROOT / "examples" / "journalism.yaml"), "--no-state"]
     )
     assert result.exit_code != 0
-    assert "ANTHROPIC_API_KEY is not set" in result.output
+    assert "ANTHROPIC_API_KEY or run 'ant auth login'" in result.output
     assert "Sources" not in result.output  # nothing was fetched
     assert result.exception is None or isinstance(result.exception, SystemExit)

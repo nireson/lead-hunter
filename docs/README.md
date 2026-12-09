@@ -11,9 +11,11 @@
 
 Screenshots and the demo GIF used in the top-level README. All of them come from real public
 data: the 2026-12-08 snapshot in `snapshots/2026-12-08/` (SAM.gov, Grants.gov, NYC City Record
-and LA RAMP; see [SOURCES.md](../SOURCES.md)), replayed offline with the `qwen3.5:9b` answers
-recorded when both trade configs were run live that day. `scripts/make_demo.sh` regenerates
-them, and the two sample workbooks in `samples/`, without network access or a model.
+and LA RAMP; see [SOURCES.md](../SOURCES.md)), replayed offline with the `claude-haiku-5-5` answers
+recorded on 2026-12-09 when both trade configs were run on that snapshot. `scripts/make_demo.sh`
+regenerates them, and the sample workbooks in `samples/` (the `qwen3.5:9b` ones are in
+`samples/qwen/`), without network access or a model. `scripts/make_board.sh` rebuilds the boards
+in `docs/demo/` and `docs/demo/qwen/`; with `SHOTS=1` it also redraws the board screenshots.
 
 They are not Excel screenshots. `scripts/render_workbook.py` draws each sheet as HTML from the
 workbook's own cells, widths and styles, and headless Chrome screenshots that. The **Why it

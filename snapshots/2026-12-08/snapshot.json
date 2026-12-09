@@ -17,5 +17,6 @@
    "LA RAMP - media and outreach bids": 3
   }
  },
- "note": "Public government data saved by scripts/fetch_snapshot.py. Contact fields removed and contact details scrubbed from text. The SAM.gov file is a cut of the full daily extract: only rows the configs' samgov sources match. See SOURCES.md."
+ "note": "Public government data saved by scripts/fetch_snapshot.py. Contact fields removed and contact details scrubbed from text. The SAM.gov file is a cut of the full daily extract: only rows the configs' samgov sources match. See SOURCES.md.",
+ "default_answers": "claude-haiku-5-5"
 }

@@ -29,12 +29,13 @@
 
 ## The model
 
-- **It makes mistakes in both directions.** On the snapshot it wrongly turned down a
-  brush-clearance bid for the site contractor and kept a nonprofit-only grant for the video
-  studio. The Filtered out sheet shows every rejection with the model's reason, so you can catch
+- **It makes mistakes in both directions.** On the snapshot, the local qwen3.5:9b wrongly turned down a
+  brush-clearance bid for the site contractor; both it and Claude Haiku 5.5 kept a
+  nonprofit-only grant for the video studio, and Haiku also kept a billboard-only ad buy even
+  though its own reason said it was billboards. The Filtered out sheet shows every rejection with the model's reason, so you can catch
   these.
-- **Its answers vary.** An unrecorded earlier run on the same 12 site-contractor items kept 11;
-  the recorded run kept 9. Snapshot replays are repeatable because they replay recorded answers.
+- **Its answers vary.** An unrecorded earlier qwen run on the same 12 site-contractor items kept 11;
+  the recorded run kept 9, and two later reruns kept 9 again. Claude kept 8. Snapshot replays are repeatable because they replay recorded answers.
 - **Per-piece pay is an estimate.** Turning "$1.50/word" into an hourly figure depends on the
   model's guess at hours. Those cells are marked `~`.
 

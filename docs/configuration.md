@@ -56,16 +56,19 @@ Paths are relative to the directory you run from.
 uv run lead-hunter check-config examples/site-contractor.yaml
 uv run lead-hunter run -c examples/site-contractor.yaml --collect-only   # fetch and pre-filter; no model
 uv run lead-hunter run -c examples/site-contractor.yaml --ollama qwen3.5:9b
-uv run --env-file .env lead-hunter run -c examples/site-contractor.yaml   # Claude; key in .env
+uv run lead-hunter run -c examples/site-contractor.yaml   # Claude; ANTHROPIC_API_KEY or 'ant auth login'
 uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08
+uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08 --answers qwen3.5-9b
 uv run lead-hunter demo            # fictional journalism sample, offline
 uv run lead-hunter demo --agency   # fictional agency sample, offline
 ```
 
 `run` flags: `-o PATH` (an existing file is never overwritten; `-2` is added), `--html PATH` (also write a single-file HTML lead board; rebuilt each run), `--no-validate`
 (skip the link check), `--no-state` (ignore the seen cache), `--strict` (exit 1 if any source
-fails, not only all of them), `--record` (with `--from-snapshot` and `--ollama`, save the answers
-for offline replay), `-v` (log each step and why each lead was dropped). A run exits with status
+fails, not only all of them), `--from-snapshot DIR` with `--answers MODEL` (replay that model's
+recorded answers; default is the snapshot's `default_answers`), `--live` (call the configured
+model instead of replaying) and `--record` (with `--live` or `--ollama`, save the answers, token
+usage and run time under `answers/<model>/` for offline replay), `-v` (log each step and why each lead was dropped). A run exits with status
 1 if every source failed or a model batch failed.
 
 To make a new snapshot of your own config's sources:
@@ -73,6 +76,14 @@ To make a new snapshot of your own config's sources:
 ```bash
 uv run python scripts/fetch_snapshot.py examples/your-config.yaml --out snapshots/$(date +%F)
 ```
+
+## Claude credentials
+
+With `provider: anthropic` (the default) the Anthropic SDK finds the credentials itself: an
+`ANTHROPIC_API_KEY` environment variable, or a login made with `ant auth login`. No key is read
+or passed by this tool unless `llm.api_key_env` names a variable. If neither is found the run
+stops before fetching anything and says: set ANTHROPIC_API_KEY or run 'ant auth login'.
+Tested with anthropic Python SDK 2.18.0.
 
 ## Local and OpenAI-compatible models
 

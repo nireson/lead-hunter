@@ -1,0 +1,321 @@
+{
+ "model": "claude-haiku-5-5",
+ "recorded": "2026-12-09",
+ "config": "site-contractor.yaml",
+ "note": "Answers the model gave for each item in this snapshot, saved so the run can be replayed offline. Model-written text, not edited.",
+ "run": {
+  "seconds": 25.4,
+  "input_tokens": 14086,
+  "output_tokens": 6210,
+  "calls": 2,
+  "cache_read_input_tokens": 0,
+  "cache_creation_input_tokens": 0,
+  "usage_per_call": [
+   {
+    "input_tokens": 9624,
+    "output_tokens": 4675,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "input_tokens": 4462,
+    "output_tokens": 1535,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  ]
+ },
+ "answers": {
+  "https://sam.gov/opp/27db818b21714067a4b3de6649b18404/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "NWS WFO Hanford (HNX) Landscaping Services",
+    "organization": "NOAA, Department of Commerce",
+    "lead_type": "rfp",
+    "summary": "Solicitation for landscaping services at the National Weather Service Hanford office in Hanford, CA. Total small business set-aside.",
+    "url": "https://sam.gov/opp/27db818b21714067a4b3de6649b18404/view",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Hanford, CA",
+    "deadline": "2026-12-15",
+    "posted_on": "2026-12-03",
+    "tags": [
+     "landscaping",
+     "grounds maintenance",
+     "small business set-aside",
+     "federal"
+    ],
+    "match_reason": "Landscaping and grounds maintenance at a federal site in California matches the contractor's core work.",
+    "confidence": 0.9
+   }
+  ],
+  "https://sam.gov/opp/4a060e2dda7143708fb550aa07720eb8/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "ANF Suppression Damage Chantry",
+    "organization": "USDA Forest Service",
+    "lead_type": "rfp",
+    "summary": "Request for quotation for rehabilitation of San Olene Road and the Chantry Flats Picnic Area at Angeles National Forest, California. Total small business set-aside.",
+    "url": "https://sam.gov/opp/4a060e2dda7143708fb550aa07720eb8/view",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Angeles National Forest, California",
+    "deadline": "2026-12-15",
+    "posted_on": "2026-12-07",
+    "tags": [
+     "road repair",
+     "site work",
+     "small business set-aside",
+     "federal"
+    ],
+    "match_reason": "Road rehabilitation and picnic area work in California is close to the trail, road and site repair work the contractor does.",
+    "confidence": 0.9
+   }
+  ],
+  "https://sam.gov/opp/b1de7e33e6aa4a139b5471f1762b04bb/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "Forest Service - Forest-Wide Building Decommissioning",
+    "organization": "USDA Forest Service",
+    "lead_type": "rfp",
+    "summary": "Request for quotation for forest-wide building decommissioning at Stanislaus National Forest, California, under NAICS 238910 site preparation. Total small business set-aside with a site visit on December 10, 2026.",
+    "url": "https://sam.gov/opp/b1de7e33e6aa4a139b5471f1762b04bb/view",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Stanislaus National Forest, California",
+    "deadline": "2027-01-04",
+    "posted_on": "2026-12-01",
+    "tags": [
+     "demolition",
+     "site clearing",
+     "decommissioning",
+     "small business set-aside",
+     "federal"
+    ],
+    "match_reason": "Building removal and site preparation fit the small demolition and site clearing work, though it is not new construction.",
+    "confidence": 0.85
+   }
+  ],
+  "https://sam.gov/opp/b43ef3d7cb66437dbab09c6d0ac166a8/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "Grounds maintenance services for Riverside National Cemetery. -- S208",
+    "organization": "Department of Veterans Affairs, National Cemetery Administration",
+    "lead_type": "rfp",
+    "summary": "Solicitation for grounds maintenance at Riverside National Cemetery in Riverside, CA. Restricted to service-disabled veteran-owned small businesses. Proposals are due 12/09/2026.",
+    "url": "https://sam.gov/opp/b43ef3d7cb66437dbab09c6d0ac166a8/view",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Riverside, CA",
+    "deadline": "2026-12-09",
+    "posted_on": "2026-11-25",
+    "tags": [
+     "grounds maintenance",
+     "SDVOSB set-aside",
+     "federal"
+    ],
+    "match_reason": "The grounds work fits, but the set-aside limits bidding to service-disabled veteran-owned small businesses.",
+    "confidence": 0.85
+   }
+  ],
+  "https://sam.gov/opp/b893e1377a2846e28d59f389250a3542/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "ATON Repair & Replace Work in the San Francisco Area",
+    "organization": "US Coast Guard, Department of Homeland Security",
+    "lead_type": "rfp",
+    "summary": "Invitation for bid to repair and replace Aids to Navigation structures at three San Francisco Bay Area locations, with in-water work windows in 2027. Bid bond of 20% required and bids submitted through DoD SAFE.",
+    "url": "https://sam.gov/opp/b893e1377a2846e28d59f389250a3542/view",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "San Francisco Bay Area, California",
+    "deadline": "2027-01-07",
+    "posted_on": "2026-11-30",
+    "tags": [
+     "marine",
+     "in-water work",
+     "aids to navigation",
+     "federal"
+    ],
+    "match_reason": "Marine in-water navigation structure work falls outside the contractor's landside site work.",
+    "confidence": 0.8
+   }
+  ],
+  "https://sam.gov/opp/f4d8fcf758644e7ead926156453daa2e/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "HUMBOLT PACIFIC CREST TRAIL BRIDGE REPLACEMENT",
+    "organization": "USDA Forest Service",
+    "lead_type": "rfp",
+    "summary": "Quote request to replace the Pacific Crest Trail bridge over the West Fork West Walker River in the Hoover Wilderness near Bridgeport, CA. Total small business set-aside with a 20% bid bond. Quotes are due 12/11/2026 per Rev2.",
+    "url": "https://sam.gov/opp/f4d8fcf758644e7ead926156453daa2e/view",
+    "pay_text": "Magnitude range between $500,000 and $1,000,000",
+    "pay_min": 500000.0,
+    "pay_max": 1000000.0,
+    "pay_currency": "USD",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Bridgeport, CA",
+    "deadline": "2026-12-11",
+    "posted_on": "2026-11-20",
+    "tags": [
+     "trail bridge",
+     "trail work",
+     "small business set-aside",
+     "federal"
+    ],
+    "match_reason": "Trail structure replacement in a remote California wilderness is partly trail construction work the contractor could do.",
+    "confidence": 0.8
+   }
+  ],
+  "https://www.rampla.org/s/opportunity-details?id=006Ql00000NH7FzIAL": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "BRC0000470 - RFSQ for Street Sweeping Services",
+    "organization": "Los Angeles County",
+    "lead_type": "rfp",
+    "summary": "Request for statement of qualifications for street sweeping services, listed as open with continuous closing and responses due 2027-05-14 11:30 PT. Details are on the posting page.",
+    "url": "https://www.rampla.org/s/opportunity-details?id=006Ql00000NH7FzIAL",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Los Angeles County",
+    "deadline": "2027-05-14",
+    "posted_on": "2025-05-14",
+    "tags": [
+     "street sweeping",
+     "RFSQ",
+     "continuous"
+    ],
+    "match_reason": "Street sweeping services are part of the contractor's listed scope.",
+    "confidence": 0.85
+   }
+  ],
+  "https://www.rampla.org/s/opportunity-details?id=006Ql00000NI1mnIAD": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "BRC0000478 - Request for Statement of Qualifications for Landscape and Grounds Maintenance Services",
+    "organization": "Los Angeles County",
+    "lead_type": "rfp",
+    "summary": "Request for statement of qualifications for landscape and grounds maintenance services, listed as open with continuous closing and responses due 2027-05-14 15:30 PT. Details are on the posting page.",
+    "url": "https://www.rampla.org/s/opportunity-details?id=006Ql00000NI1mnIAD",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Los Angeles County",
+    "deadline": "2027-05-14",
+    "posted_on": "2025-05-14",
+    "tags": [
+     "landscape",
+     "grounds maintenance",
+     "RFSQ",
+     "continuous"
+    ],
+    "match_reason": "Landscape and grounds maintenance services match the core landscaping and grounds work the contractor performs.",
+    "confidence": 0.85
+   }
+  ],
+  "https://www.rampla.org/s/opportunity-details?id=006Ql00000lChW6IAK": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "RFQ #2026-038-005 Brush Clearance, Weed and Refuse Abatement Services",
+    "organization": "Fire",
+    "lead_type": "rfp",
+    "summary": "Request for quotes for brush clearance, weed and refuse abatement services, listed as a construction category bid, status amended, responses due 2026-12-08 15:00 PT. Details are on the posting page.",
+    "url": "https://www.rampla.org/s/opportunity-details?id=006Ql00000lChW6IAK",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Los Angeles area",
+    "deadline": "2026-12-08",
+    "posted_on": "2026-10-27",
+    "tags": [
+     "brush clearance",
+     "weed abatement",
+     "refuse abatement",
+     "site clearing",
+     "RFQ"
+    ],
+    "match_reason": "Brush clearance and weed and refuse abatement are site clearing work that fits the grounds and site-clearing scope.",
+    "confidence": 0.85
+   }
+  ],
+  "https://www.rampla.org/s/opportunity-details?id=006Ql00000n7pXpIAI": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "DESIGN BUILD | RFQ # R-27016 - 107TH STREET ELEMENTARY | SEISMIC MODERNIZATION PROJECT",
+    "organization": "LAUSD",
+    "lead_type": "rfp",
+    "summary": "Design-build request for qualifications for seismic modernization of 107th Street Elementary, responses due 2026-12-21 11:00 PT.",
+    "url": "https://www.rampla.org/s/opportunity-details?id=006Ql00000n7pXpIAI",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Los Angeles area",
+    "deadline": "2026-12-21",
+    "posted_on": "2026-10-16",
+    "tags": [
+     "design build",
+     "seismic modernization",
+     "school construction",
+     "RFQ"
+    ],
+    "match_reason": "A design-build seismic modernization of a school building is building construction and design work outside the site-work scope.",
+    "confidence": 0.8
+   }
+  ],
+  "https://www.rampla.org/s/opportunity-details?id=006Ql00000nfnuzIAA": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "Sidewalk Repair Program - Package No. 88 (LA28)",
+    "organization": "Engineering Bureau, Public Works",
+    "lead_type": "rfp",
+    "summary": "Request for bid for sidewalk repair in the Los Angeles area under the Sidewalk Repair Program, Package No. 88 (LA28). Status amended.",
+    "url": "https://www.rampla.org/s/opportunity-details?id=006Ql00000nfnuzIAA",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Los Angeles area, CA",
+    "deadline": "2026-12-09",
+    "posted_on": "2026-11-04",
+    "tags": [
+     "sidewalk",
+     "concrete flatwork",
+     "construction",
+     "public works"
+    ],
+    "match_reason": "Sidewalk repair is concrete flatwork work the contractor performs.",
+    "confidence": 0.8
+   }
+  ],
+  "https://www.rampla.org/s/opportunity-details?id=006Ql00000oD2lZIAS": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "TOS No. 105 - Baldwin Vista Green Streets Project",
+    "organization": "Engineering Bureau, Public Works",
+    "lead_type": "rfp",
+    "summary": "Amended task order solicitation under personal services for the Baldwin Vista Green Streets Project in the Los Angeles area. Details are only on the posting page.",
+    "url": "https://www.rampla.org/s/opportunity-details?id=006Ql00000oD2lZIAS",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "location": "Los Angeles area, CA",
+    "deadline": "2027-01-05",
+    "posted_on": "2026-11-09",
+    "tags": [
+     "green streets",
+     "personal services",
+     "task order"
+    ],
+    "match_reason": "Personal services task orders are likely consultant or design work, which the contractor does not offer, though green street themes overlap.",
+    "confidence": 0.6
+   }
+  ]
+ }
+}

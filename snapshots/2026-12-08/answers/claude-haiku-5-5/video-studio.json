@@ -1,0 +1,407 @@
+{
+ "model": "claude-haiku-5-5",
+ "recorded": "2026-12-09",
+ "config": "video-studio.yaml",
+ "note": "Answers the model gave for each item in this snapshot, saved so the run can be replayed offline. Model-written text, not edited.",
+ "run": {
+  "seconds": 22.1,
+  "input_tokens": 15333,
+  "output_tokens": 5593,
+  "calls": 2,
+  "cache_read_input_tokens": 0,
+  "cache_creation_input_tokens": 0,
+  "usage_per_call": [
+   {
+    "input_tokens": 7875,
+    "output_tokens": 2838,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "input_tokens": 7458,
+    "output_tokens": 2755,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  ]
+ },
+ "answers": {
+  "https://a856-cityrecord.nyc.gov/RequestDetail/20261023009": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "Correction: NYC Care Enrollment & Outreach",
+    "organization": "NYC Health + Hospitals",
+    "lead_type": "rfp",
+    "summary": "RFP for NYC nonprofit community organizations to run enrollment and outreach for NYC Care over a three-year contract.",
+    "url": "https://a856-cityrecord.nyc.gov/RequestDetail/20261023009",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "location": "New York City",
+    "deadline": "2027-01-11",
+    "posted_on": "2026-11-04",
+    "tags": [
+     "rfp",
+     "health outreach",
+     "nonprofit only"
+    ],
+    "match_reason": "Limited to 501(c)(3) community organizations, and the work is health enrollment outreach rather than video production.",
+    "confidence": 0.8
+   }
+  ],
+  "https://sam.gov/opp/27eeecbc533c4ab1b9a9bcc2ed2d4d0d/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "ARROW CANYON KIOSK SIGNS DESIGN AND PURCHASE",
+    "organization": "INTERIOR, DEPARTMENT OF THE",
+    "lead_type": "rfp",
+    "summary": "BLM solicitation for design and purchase of kiosk signs, small business set-aside, responses due 2026-12-21.",
+    "url": "https://sam.gov/opp/27eeecbc533c4ab1b9a9bcc2ed2d4d0d/view",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "deadline": "2026-12-21",
+    "posted_on": "2026-12-07",
+    "tags": [
+     "signs",
+     "kiosk",
+     "design",
+     "small business set-aside"
+    ],
+    "match_reason": "This is sign design and purchase, which falls under the excluded printing and signs work.",
+    "confidence": 0.9
+   }
+  ],
+  "https://sam.gov/opp/8f24f0dd935d4a4f9134c3493ec42f0d/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "GNMA Strategic Corporate Communications",
+    "organization": "HOUSING AND URBAN DEVELOPMENT, DEPARTMENT OF",
+    "lead_type": "rfp",
+    "summary": "HUD sources sought for market research on Ginnie Mae strategic corporate communications and public affairs services; no solicitation yet, responses due 2026-12-15.",
+    "url": "https://sam.gov/opp/8f24f0dd935d4a4f9134c3493ec42f0d/view",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "deadline": "2026-12-15",
+    "posted_on": "2026-12-01",
+    "tags": [
+     "sources sought",
+     "communications",
+     "public affairs",
+     "market research"
+    ],
+    "match_reason": "Strategic communications services for a federal agency could include video work, though the notice does not mention video specifically.",
+    "confidence": 0.7
+   }
+  ],
+  "https://sam.gov/opp/a49e334c5ac644359ad2ade94c7c6d15/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "JB Andrews Presidential Seal Items",
+    "organization": "DEPT OF DEFENSE",
+    "lead_type": "rfp",
+    "summary": "Combined synopsis/solicitation for customized Presidential Seal items for Joint Base Andrews, small business set-aside, responses due 2026-12-15.",
+    "url": "https://sam.gov/opp/a49e334c5ac644359ad2ade94c7c6d15/view",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Clinton, MD",
+    "deadline": "2026-12-15",
+    "posted_on": "2026-11-30",
+    "tags": [
+     "merchandise",
+     "seal items",
+     "small business set-aside"
+    ],
+    "match_reason": "This is procurement of customized physical items, not video or media production.",
+    "confidence": 0.8
+   }
+  ],
+  "https://sam.gov/opp/b58a06c0bd3545f28e080bbb0cd86cde/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "Veteran Outreach Advertising Service",
+    "organization": "VETERANS AFFAIRS, DEPARTMENT OF",
+    "lead_type": "rfp",
+    "summary": "Dayton VA Medical Center RFQ for billboard advertising of supplied material across 18 counties around Dayton, OH, with a media plan and cost explanation; one-year period of performance; responses due 2026-12-18.",
+    "url": "https://sam.gov/opp/b58a06c0bd3545f28e080bbb0cd86cde/view",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Dayton, OH",
+    "deadline": "2026-12-18",
+    "posted_on": "2026-11-27",
+    "tags": [
+     "advertising",
+     "outreach",
+     "billboard",
+     "RFQ",
+     "veterans"
+    ],
+    "match_reason": "Outreach advertising for a government agency fits, but the work is billboard placement of supplied material rather than video production.",
+    "confidence": 0.8
+   }
+  ],
+  "https://sam.gov/opp/dae634568d9140ab8a7178a6c646acf7/view": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "Spectrum Reach Advertising",
+    "organization": "DEPT OF DEFENSE",
+    "lead_type": "rfp",
+    "summary": "Sole source solicitation for advertising services for the New York Air National Guard, Schenectady, NY, responses due 2026-12-10; competitive quotes not requested.",
+    "url": "https://sam.gov/opp/dae634568d9140ab8a7178a6c646acf7/view",
+    "pay_unit": "unknown",
+    "remote": "onsite",
+    "location": "Schenectady, NY",
+    "deadline": "2026-12-10",
+    "posted_on": "2026-12-01",
+    "tags": [
+     "advertising",
+     "sole source"
+    ],
+    "match_reason": "Advertising is related, but this is a sole source award with competition restricted, so an outside studio is unlikely to be able to bid.",
+    "confidence": 0.6
+   }
+  ],
+  "https://www.grants.gov/search-results-detail/364098": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "Public Humanities Projects",
+    "organization": "National Endowment for the Humanities",
+    "lead_type": "grant",
+    "summary": "Grants for exhibitions, historic site interpretations, and public lectures and discussions that bring humanities ideas to the public.",
+    "url": "https://www.neh.gov/grants/public/public-humanities-projects",
+    "pay_text": "Award: up to $2,000,000",
+    "pay_max": 2000000.0,
+    "pay_currency": "USD",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "deadline": "2026-12-16",
+    "posted_on": "2026-10-16",
+    "tags": [
+     "grant",
+     "public humanities",
+     "exhibitions"
+    ],
+    "match_reason": "Public media projects could fit a studio as production partner, though eligibility for for-profit applicants is not stated in the post.",
+    "confidence": 0.7
+   }
+  ],
+  "https://www.grants.gov/search-results-detail/364195": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "Endowments for Advancing the Humanities",
+    "organization": "National Endowment for the Humanities",
+    "lead_type": "grant",
+    "summary": "20-year term endowment funding for humanities work at colleges, universities and independent educational and research institutions.",
+    "url": "https://www.neh.gov/program/endowments-advancing-humanities",
+    "pay_text": "Award range: $1,000,000 to $3,100,000",
+    "pay_min": 1000000.0,
+    "pay_max": 3100000.0,
+    "pay_currency": "USD",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "deadline": "2027-01-13",
+    "posted_on": "2026-11-02",
+    "tags": [
+     "grant",
+     "humanities",
+     "endowment"
+    ],
+    "match_reason": "Endowments go to campuses and educational institutions, not to a small for-profit video studio.",
+    "confidence": 0.8
+   }
+  ],
+  "https://www.grants.gov/search-results-detail/364245": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "National Services for State Arts Agencies and Regional Arts Organizations",
+    "organization": "National Endowment for the Arts",
+    "lead_type": "grant",
+    "summary": "Funding for national services such as training and technical assistance for state arts agencies and regional arts organizations.",
+    "url": "https://www.arts.gov/grants/national-services-state-arts-agencies-and-regional-arts-organizations",
+    "pay_text": "Award range: $850,000 to $850,000",
+    "pay_min": 850000.0,
+    "pay_max": 850000.0,
+    "pay_currency": "USD",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "deadline": "2027-01-14",
+    "posted_on": "2026-11-10",
+    "tags": [
+     "grant",
+     "arts services"
+    ],
+    "match_reason": "Limited to nonprofit membership organizations with a national arts-services mission, which a for-profit video studio cannot meet.",
+    "confidence": 0.8
+   }
+  ],
+  "https://www.grants.gov/search-results-detail/364253": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "US-Greece & US-UK Artist Exchange, FY 2027",
+    "organization": "National Endowment for the Arts",
+    "lead_type": "grant",
+    "summary": "Cooperative agreement to develop and administer two international artist exchanges linking arts and sports ahead of the 2028 Los Angeles Olympic and Paralympic Games.",
+    "url": "https://www.grants.gov/search-results-detail/364253",
+    "pay_text": "Award range: $1,000,000 to $1,000,000",
+    "pay_min": 1000000.0,
+    "pay_max": 1000000.0,
+    "pay_currency": "USD",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "deadline": "2026-12-14",
+    "posted_on": "2026-11-12",
+    "tags": [
+     "grant",
+     "arts exchange",
+     "olympics"
+    ],
+    "match_reason": "Funds an artist exchange program run by a cooperator; not a film or video production opportunity for a small studio.",
+    "confidence": 0.8
+   }
+  ],
+  "https://www.grants.gov/search-results-detail/364303": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "NEA Jazz Masters Tribute Concert and Related Events, FY 2027",
+    "organization": "National Endowment for the Arts",
+    "lead_type": "grant",
+    "summary": "NEA cooperative agreement to select a cooperator for the 2028 Jazz Masters Tribute Concert, including a live concert, webcast and video tributes; applications due 2027-01-14; award range $475,000.",
+    "url": "https://www.arts.gov/grants/2028-national-endowment-arts-jazz-masters-tribute-concert-and-related-events",
+    "pay_text": "$475,000 to $475,000",
+    "pay_min": 475000.0,
+    "pay_max": 475000.0,
+    "pay_currency": "USD",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "deadline": "2027-01-14",
+    "posted_on": "2024-11-24",
+    "tags": [
+     "concert",
+     "webcast",
+     "video tributes",
+     "cooperative agreement"
+    ],
+    "match_reason": "Includes webcast and video tributes, which fit a video studio as production partner, but eligibility is limited to nonprofits, governments and tribes.",
+    "confidence": 0.7
+   }
+  ],
+  "https://www.grants.gov/search-results-detail/364309": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "Media Projects",
+    "organization": "National Endowment for the Humanities",
+    "lead_type": "grant",
+    "summary": "NEH forecast of a Media Projects funding opportunity, not yet open; applications due not stated.",
+    "url": "https://www.grants.gov/search-results-detail/364309",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "posted_on": "2025-11-25",
+    "tags": [
+     "forecast",
+     "media",
+     "film",
+     "documentary"
+    ],
+    "match_reason": "A media grant from NEH could fund documentary work, though eligibility for a for-profit studio is not stated.",
+    "confidence": 0.7
+   }
+  ],
+  "https://www.grants.gov/search-results-detail/364310": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "Curriculum Development: Western Civilization",
+    "organization": "National Endowment for the Humanities",
+    "lead_type": "grant",
+    "summary": "NEH forecast for a curriculum development grant on Western Civilization, not yet open; applications due not stated.",
+    "url": "https://www.grants.gov/search-results-detail/364310",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "posted_on": "2025-11-25",
+    "tags": [
+     "forecast",
+     "curriculum"
+    ],
+    "match_reason": "Curriculum development does not involve video or film production.",
+    "confidence": 0.6
+   }
+  ],
+  "https://www.rampla.org/s/opportunity-details?id=006Ql00000XyguFIAR": [
+   {
+    "is_opportunity": true,
+    "work_fits": false,
+    "title": "Collection, Transportation, Processing, and Marketing of Salvaged Plastic Containers from the City of Los Angeles",
+    "organization": "Sanitation Bureau, Public Works",
+    "lead_type": "rfp",
+    "summary": "RFP for collecting, transporting, processing and marketing salvaged plastic containers for the City of Los Angeles.",
+    "url": "https://www.rampla.org/s/opportunity-details?id=006Ql00000XyguFIAR",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "location": "Los Angeles, CA",
+    "deadline": "2027-01-28",
+    "posted_on": "2026-11-18",
+    "tags": [
+     "rfp",
+     "recycling"
+    ],
+    "match_reason": "Waste collection and recycling services have no connection to video production.",
+    "confidence": 0.8
+   }
+  ],
+  "https://www.rampla.org/s/opportunity-details?id=006Ql00000nkTQzIAM": [
+   {
+    "is_opportunity": false,
+    "work_fits": true,
+    "title": "On-Call Strategic Media Consulting and Crisis Communication Services",
+    "organization": "Port of Long Beach",
+    "lead_type": "rfp",
+    "summary": "RFP for on-call strategic media consulting and crisis communication services for the Port of Long Beach.",
+    "url": "https://www.rampla.org/s/opportunity-details?id=006Ql00000nkTQzIAM",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "location": "Long Beach, CA",
+    "deadline": "2026-12-08",
+    "posted_on": "2026-10-28",
+    "tags": [
+     "rfp",
+     "media consulting"
+    ],
+    "match_reason": "Media consulting work fits, but the response deadline is today's date and the listing is closing at 15:00 PT.",
+    "confidence": 0.6
+   }
+  ],
+  "https://www.rampla.org/s/opportunity-details?id=006Ql00000pbm8LIAQ": [
+   {
+    "is_opportunity": true,
+    "work_fits": true,
+    "title": "Strategic Communications and Marketing",
+    "organization": "Housing Authority, City of Los Angeles",
+    "lead_type": "rfp",
+    "summary": "Request for quote for strategic communications and marketing services for the Housing Authority of the City of Los Angeles.",
+    "url": "https://www.rampla.org/s/opportunity-details?id=006Ql00000pbm8LIAQ",
+    "pay_unit": "unknown",
+    "remote": "unknown",
+    "location": "Los Angeles, CA",
+    "deadline": "2026-12-29",
+    "posted_on": "2026-12-07",
+    "tags": [
+     "rfq",
+     "communications",
+     "marketing"
+    ],
+    "match_reason": "Government marketing and communications quote could include video work; details are on the posting page, which was not provided.",
+    "confidence": 0.75
+   }
+  ]
+ }
+}

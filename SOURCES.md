@@ -103,7 +103,8 @@ text, using the same code the live sources use (`src/leadhunter/scrub.py`).
 
 - `samples/site-contractor-2026-12-08.xlsx` and `samples/video-studio-2026-12-08.xlsx` are
   derived from the 2026-12-08 snapshot above: `lead-hunter run --from-snapshot` with the
-  recorded `qwen3.5:9b` answers. Contact fields are scrubbed as described above.
+  recorded `claude-haiku-5-5` answers (`--answers qwen3.5-9b` gives the `qwen3.5:9b` run;
+  those workbooks are in `samples/qwen/`). Contact fields are scrubbed as described above.
 - `docs/demo.gif`, `docs/site-contractor-leads.png`, `docs/video-studio-leads.png` and
   `docs/overview.png` are renderings of those workbooks made by `scripts/make_demo.sh`. The GIF's
   first frame is an excerpt of `examples/site-contractor.yaml` (header comments, criteria and
@@ -114,9 +115,10 @@ text, using the same code the live sources use (`src/leadhunter/scrub.py`).
 
 - The **Why it fits (model)** and **Summary (model)** columns in a workbook are written by the
   language model from the notice text.
-- `snapshots/2026-12-08/answers/*.json` are the answers `qwen3.5:9b` (run locally through
-  Ollama) gave for each snapshot item on 2026-12-08. They are saved unedited, so the run can be
-  replayed without a model.
+- `snapshots/2026-12-08/answers/claude-haiku-5-5/*.json` are the answers Claude Haiku 5.5 gave
+  for each snapshot item on 2026-12-09, with the API's token counts per call.
+  `answers/qwen3.5-9b/*.json` are the answers `qwen3.5:9b` (run locally through Ollama) gave on
+  2026-12-08. Both are saved unedited, so the runs can be replayed without a model.
 - Everything else in a workbook comes from the source or is computed in code:
   - titles, agencies and due dates;
   - days left;

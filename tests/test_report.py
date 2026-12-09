@@ -103,7 +103,8 @@ def test_cli_html_flag_on_snapshot(tmp_path: Path) -> None:
     )  # fmt: skip
     assert result.exit_code == 0, result.output
     html = board.read_text()
-    assert "<b>9</b> open leads" in html
+    assert "<b>8</b> open leads" in html
+    assert "model: claude-haiku-5-5 answers recorded 2026-12-09" in html
     assert "closed 2026-12-04 15:00, per source" in html
 
 

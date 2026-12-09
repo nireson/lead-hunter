@@ -881,6 +881,12 @@ class LLMExtractor:
         raise NotImplementedError
 
 
+NO_CREDENTIALS = (
+    "Set ANTHROPIC_API_KEY or run 'ant auth login'. To avoid Claude, add "
+    "`--ollama qwen3.5:9b` (see examples/ollama.yaml) or `--collect-only`."
+)
+
+
 class ClaudeExtractor(LLMExtractor):
     """Batches raw leads through the Anthropic Messages API."""
 
@@ -895,23 +901,73 @@ class ClaudeExtractor(LLMExtractor):
     ) -> None:
         super().__init__(settings, profile, criteria, today=today)
         if client is None:
-            from anthropic import AsyncAnthropic
+            from anthropic import AsyncAnthropic, CredentialsError
 
-            env = settings.key_env or "ANTHROPIC_API_KEY"
-            key = os.environ.get(env, "").strip()
-            if not key:
-                raise ExtractionAborted(
-                    f"{env} is not set. Any one of these works:\n"
-                    "  - Claude: copy .env.example to .env, add your key, and run with\n"
-                    "    `uv run --env-file .env lead-hunter ...`\n"
-                    "  - A local model: add `--ollama qwen3.5:9b` (see examples/ollama.yaml)\n"
-                    "  - No model: add `--collect-only` to see what the sources return"
-                )
-            client = AsyncAnthropic(api_key=key)
+            # The SDK's own credential chain decides (ANTHROPIC_API_KEY, or a login made
+            # with `ant auth login`). Only an env var the user named in llm.api_key_env
+            # is read here.
+            env = settings.key_env
+            if env:
+                key = os.environ.get(env, "").strip()
+                if not key:
+                    raise ExtractionAborted(f"{env} is not set (llm.api_key_env). {NO_CREDENTIALS}")
+                client = AsyncAnthropic(api_key=key)
+            else:
+                try:
+                    client = AsyncAnthropic()
+                except CredentialsError as exc:  # a configured login that can't be used
+                    raise ExtractionAborted(
+                        f"Claude credentials could not be used. {NO_CREDENTIALS}"
+                    ) from exc
         self.client = client
+        self.cache_read_tokens = 0
+        self.cache_write_tokens = 0
+        # One entry per API call: the response's usage, kept so a run's cost can be worked out.
+        self.usage_log: list[dict[str, int]] = []
+
+    async def preflight(self) -> None:
+        """Count tokens for a one-word message (free) so missing credentials or a wrong
+        model name stop the run before any source is fetched."""
+        from anthropic import APIError, CredentialsError
+
+        try:
+            await self.client.messages.count_tokens(
+                model=self.settings.model, messages=[{"role": "user", "content": "hi"}]
+            )
+        except (APIError, CredentialsError, TypeError) as exc:
+            self._raise_if_fatal(exc)  # anything else is left for the real call to report
+
+    def _raise_if_fatal(self, exc: Exception) -> None:
+        from anthropic import (
+            AuthenticationError,
+            CredentialsError,
+            NotFoundError,
+            PermissionDeniedError,
+        )
+
+        if isinstance(exc, CredentialsError):
+            # A configured login (profile) that is missing or expired.
+            raise ExtractionAborted(
+                f"Claude credentials could not be used. {NO_CREDENTIALS}"
+            ) from exc
+        if isinstance(exc, TypeError):
+            # The SDK raises TypeError("Could not resolve authentication method ...")
+            # when no API key, token or login is found.
+            if "authentication" in str(exc):
+                raise ExtractionAborted(f"No Claude credentials found. {NO_CREDENTIALS}") from exc
+            raise exc
+        if isinstance(exc, AuthenticationError | PermissionDeniedError):
+            raise ExtractionAborted(
+                f"Claude API rejected the request ({exc.status_code}). {NO_CREDENTIALS}"
+            ) from exc
+        if isinstance(exc, NotFoundError):
+            raise ExtractionAborted(
+                f"Claude API returned 404 for model {self.settings.model!r}. "
+                "Check llm.model in your config."
+            ) from exc
 
     async def _call(self, user_message: str) -> Reply:
-        from anthropic import APIError, AuthenticationError, NotFoundError, PermissionDeniedError
+        from anthropic import APIError, CredentialsError
 
         try:
             response = await self.client.messages.create(
@@ -924,23 +980,27 @@ class ClaudeExtractor(LLMExtractor):
                     "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA},
                 },
             )
-        except (AuthenticationError, PermissionDeniedError) as exc:
-            raise ExtractionAborted(
-                f"Claude API rejected the request ({exc.status_code}). "
-                "Check that ANTHROPIC_API_KEY is set and valid."
-            ) from exc
-        except NotFoundError as exc:
-            raise ExtractionAborted(
-                f"Claude API returned 404 for model {self.settings.model!r}. "
-                "Check llm.model in your config."
-            ) from exc
+        except (CredentialsError, TypeError) as exc:
+            self._raise_if_fatal(exc)
+            raise
         except APIError as exc:
+            self._raise_if_fatal(exc)
             return Reply(error=f"Claude API error: {exc}")
 
         usage = getattr(response, "usage", None)
         if usage is not None:
-            self.input_tokens += usage.input_tokens
-            self.output_tokens += usage.output_tokens
+            entry = {
+                "input_tokens": usage.input_tokens or 0,
+                "output_tokens": usage.output_tokens or 0,
+                "cache_read_input_tokens": getattr(usage, "cache_read_input_tokens", 0) or 0,
+                "cache_creation_input_tokens": getattr(usage, "cache_creation_input_tokens", 0)
+                or 0,
+            }
+            self.usage_log.append(entry)
+            self.input_tokens += entry["input_tokens"]
+            self.output_tokens += entry["output_tokens"]
+            self.cache_read_tokens += entry["cache_read_input_tokens"]
+            self.cache_write_tokens += entry["cache_creation_input_tokens"]
         text = next((b.text for b in response.content if b.type == "text"), "")
         return Reply(
             text=text,

@@ -21,6 +21,7 @@ output/
 *.xlsx
 # Sample workbooks replayed from the committed snapshot (real public data, see SOURCES.md)
 !samples/*.xlsx
+!samples/qwen/*.xlsx
 
 # OS / editors
 .DS_Store

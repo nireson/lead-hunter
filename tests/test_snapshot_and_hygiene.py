@@ -222,12 +222,21 @@ def test_parse_results_records_answers_by_url() -> None:
     assert recorder["https://sam.gov/opp/x/view"] == []  # no answer is recorded too
 
 
-@pytest.mark.parametrize(("config", "kept"), [("site-contractor", 9), ("video-studio", 5)])
+@pytest.mark.parametrize(
+    ("config", "answers", "kept", "label"),
+    [
+        ("site-contractor", [], 8, "claude-haiku-5-5 answers recorded 2026-12-09"),
+        ("video-studio", [], 6, "claude-haiku-5-5 answers recorded 2026-12-09"),
+        ("site-contractor", ["--answers", "qwen3.5-9b"], 9, "qwen3.5:9b answers recorded"),
+        ("video-studio", ["--answers", "qwen3.5-9b"], 5, "qwen3.5:9b answers recorded"),
+    ],
+)
 def test_snapshot_replay_reproduces_the_recorded_run(
-    tmp_path: Path, config: str, kept: int
+    tmp_path: Path, config: str, answers: list[str], kept: int, label: str
 ) -> None:
     """The committed snapshot plus recorded answers give the counts the docs state."""
     out = tmp_path / f"{config}.xlsx"
+    board = tmp_path / "board.html"
     result = CliRunner().invoke(
         main,
         [
@@ -238,6 +247,9 @@ def test_snapshot_replay_reproduces_the_recorded_run(
             str(SNAPSHOT),
             "-o",
             str(out),
+            "--html",
+            str(board),
+            *answers,
         ],
     )
     assert result.exit_code == 0, result.output
@@ -248,7 +260,21 @@ def test_snapshot_replay_reproduces_the_recorded_run(
     stages = {row[0] for row in wb["Filtered out"].iter_rows(min_row=2, values_only=True)}
     assert {"Closed", "Repost", "Model"} <= stages
     model = [c.value for c in wb["Overview"]["B"] if c.value]
-    assert any("qwen3.5:9b answers recorded" in str(v) for v in model)
+    assert any(label in str(v) for v in model)
+    assert f"model: {label}" in board.read_text(encoding="utf-8")
+
+
+def test_recorded_claude_runs_carry_token_usage() -> None:
+    """Each recorded Claude run keeps the API's usage per call, so its cost can be checked."""
+    for config in ("site-contractor", "video-studio"):
+        saved = json.loads(
+            (SNAPSHOT / "answers" / "claude-haiku-5-5" / f"{config}.json").read_text("utf-8")
+        )
+        run = saved["run"]
+        assert saved["model"] == "claude-haiku-5-5" and saved["recorded"] == "2026-12-09"
+        assert run["calls"] == len(run["usage_per_call"]) >= 1
+        assert run["input_tokens"] == sum(c["input_tokens"] for c in run["usage_per_call"])
+        assert run["output_tokens"] == sum(c["output_tokens"] for c in run["usage_per_call"])
 
 
 def test_snapshot_without_recorded_answers_explains_what_to_do(tmp_path: Path) -> None:
@@ -259,7 +285,7 @@ def test_snapshot_without_recorded_answers_explains_what_to_do(tmp_path: Path) -
         ["run", "-c", str(ROOT / "examples" / "video-studio.yaml"), "--from-snapshot", str(snap)],
     )
     assert result.exit_code != 0
-    assert "--ollama MODEL --record" in result.output
+    assert "--live --record" in result.output
 
 
 def test_record_needs_a_snapshot_and_a_model(tmp_path: Path) -> None:

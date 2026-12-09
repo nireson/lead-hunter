@@ -2,9 +2,9 @@
 
 Every morning, a workbook of open public bids and grants that fit your business, soonest due first, with a line on why each one fits. It reads federal contract notices (SAM.gov), federal grants (Grants.gov), city bid lists (NYC, Los Angeles) and town bid feeds, has a language model judge each notice against a plain-English description of your work, and drops closed bids and duplicate notices in code.
 
-From the real 2026-12-08 run for a small Southern California site-work contractor:
+From the real 2026-12-08 run for a small Southern California site-work contractor, scored by Claude Haiku 5.5 (`claude-haiku-5-5`, run 2026-12-09):
 
-- Grounds maintenance for Riverside National Cemetery (VA), due Dec 9
+- Brush clearance and weed abatement (LA County Fire), due Dec 8
 - Sidewalk Repair Program, Package 88 (LA Public Works), due Dec 9
 - NWS Hanford weather office landscaping (NOAA), due Dec 15
 
@@ -15,55 +15,75 @@ git clone https://github.com/nireson/lead-hunter.git && cd lead-hunter && uv syn
 uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08
 ```
 
-Want it set up for your business? See [Want this for your team?](#want-this-for-your-team)
+Demo board: download [docs/demo/index.html](docs/demo/index.html) and open it in a browser. It is the board below, built by the tool from the committed run, one static file, and its header names the model that scored it. A [video-studio board](docs/demo/video-studio.html) sits beside it, and the local-model versions are in [docs/demo/qwen/](docs/demo/qwen/). Both work on a phone too ([phone view](docs/board-phone.png)).
 
-Demo board: download [docs/demo/index.html](docs/demo/index.html) and open it in a browser. It is the board below, built by the tool from the committed 2026-12-08 run, one static file. A [video-studio board](docs/demo/video-studio.html) sits beside it. Both work on a phone too ([phone view](docs/board-phone.png)).
+![Lead board, site-contractor run scored by claude-haiku-5-5: eight open bids](docs/board-desktop.png)
 
-![Lead board for the real 2026-12-08 site-contractor run: nine open bids with fit, due date, agency and the model's reason, plus counts by source and what was dropped](docs/board-desktop.png)
+Every run can write a board with `--html board.html`: sortable and filterable, with each lead's reason, a link to the listing, and counts by source and drop reason. The video-studio board:
 
-Every run can write a board with `--html board.html`: sortable and filterable by keyboard or mouse, with each lead's reason, a link to the real listing, and counts by source and by drop reason. The same tool made this video-studio board:
+<img src="docs/board-video-studio.png" alt="Lead board for the video-studio profile: six media and communications leads" width="520">
 
-<img src="docs/board-video-studio.png" alt="Lead board for the video-studio profile: five media and communications leads" width="520">
-
-![Terminal: the real video-studio run, with counts per source and the funnel from 32 notices to 5 leads](docs/terminal-run.png)
-
-*Real command output, replayed offline from the committed snapshot; nothing fetched live.*
+![Terminal: the video-studio run, 32 notices to 6 leads](docs/terminal-run.png)
 
 Each run also writes the same results as an Excel workbook.
 
-![Six steps of the real site-contractor run: config, terminal, All leads, Overview, funnel, Filtered out](docs/demo.gif)
+![Six steps of the site-contractor run](docs/demo.gif)
 
 ## Why I built it
 
-I'm a journalist. The best freelance work I found never showed up on the big job boards: it was in association feeds, newsletter roundups and calls for pitches that vanished in a week. I wrote the first version to read all of that for me and show only what cleared my rate. Small contractors have the same problem with public bids, spread across federal, city and county sites, most of them closed or irrelevant. So I moved the specifics into a config file and pointed it at public bid data.
+I'm a journalist. The best freelance work I found never showed up on the big job boards: it was in association feeds and newsletter roundups, gone in a week. I wrote the first version to read all of that and show only what cleared my rate. Small contractors have the same problem with public bids, spread across federal, city and county sites. So I moved the specifics into a config file and pointed it at public bid data.
 
 ## What the real runs found
 
-Both trade examples ran on public data retrieved 2026-12-08, with a local `qwen3.5:9b` model. The data and the model's answers are committed, so the replay above gives the same counts.
+Both trade examples ran on public data retrieved 2026-12-08, scored with Claude Haiku 5.5 on 2026-12-09 (the headline) and earlier with a local `qwen3.5:9b`. Both sets of answers are committed. Replay qwen with `--answers qwen3.5-9b`.
 
-| Profile | Sources | Collected | Dropped before the model | Kept |
+| Profile | Sources | Collected | Dropped before the model | Kept (Claude / qwen) |
 | --- | --- | ---: | ---: | ---: |
-| [Site contractor](examples/site-contractor.yaml) | SAM.gov, LA RAMP | 34 | 3 closed, 19 re-posts | 9 |
-| [Video studio](examples/video-studio.yaml) | SAM.gov, Grants.gov, NYC City Record, LA RAMP | 32 | 11 closed, 5 re-posts | 5 |
+| [Site contractor](examples/site-contractor.yaml) | SAM.gov, LA RAMP | 34 | 3 closed, 19 re-posts | 8 / 9 |
+| [Video studio](examples/video-studio.yaml) | SAM.gov, Grants.gov, NYC City Record, LA RAMP | 32 | 11 closed, 5 re-posts | 6 / 5 |
 
-![All leads sheet from the site-contractor run: nine open site-work bids with due dates and the model's reason](docs/site-contractor-leads.png)
+![All leads sheet: eight open site-work bids](docs/site-contractor-leads.png)
 
-I checked every lead by hand. All 9 site-contractor leads are on target; the model wrongly turned down one brush-clearance bid. For the video studio, 3 of 5 are what the profile asks for and 2 are a stretch. Details in [docs/real-runs.md](docs/real-runs.md); sources and licenses in [SOURCES.md](SOURCES.md).
+### Claude Haiku 5.5 against qwen3.5:9b
 
-The workbook opens on an Overview. A Filtered out sheet lists every dropped item with its reason ("closed 2026-12-04 15:00, per source"), so you can check the filter. Columns marked (model) are written by the model.
+Same snapshot, prompt and code; only the model changed. Tokens are from the API's `usage` field. They agreed on 22 of 28 items.
 
-![Overview sheet: top leads, the funnel from 34 notices to 9 leads, and counts by source](docs/overview.png)
+| | Claude Haiku 5.5 | qwen3.5:9b, local |
+| --- | --- | --- |
+| Tokens per run (site / video) | 14,086 in, 6,210 out / 15,333 in, 5,593 out | 8,290 in, 4,644 out / 8,907 in, 5,103 out |
+| Cost per run | $0.0045 / $0.0043 | free |
+| Run time | 25 s / 22 s | 80 s / 86 s |
+
+Cost is at $0.10 per million input and $0.50 per million output tokens, no prompt caching; both runs together $0.0088. The qwen figures are from a rerun on my laptop; the tokenizers count differently.
+
+What I saw reading every lead:
+
+- **Claude fixed qwen's one clear miss:** it kept the brush-clearance bid qwen turned down. It also turned down a cemetery grounds bid for its service-disabled-veteran set-aside, a real catch qwen missed.
+- **Claude's reasons cite the notice** (set-aside, eligibility, due date) and its confidence ran 60% to 90%. qwen scored most items 95%.
+- **Both slip on the video studio:** both kept a nonprofit-only grant, and Claude kept a billboard-only ad buy despite its own reason saying so. 3 of Claude's 6 video leads fit; 3 are a stretch.
+- **Site contractor:** 8 of 8 Claude leads are on target, and 9 of 9 for qwen.
+
+Details in [docs/real-runs.md](docs/real-runs.md); sources and licenses in [SOURCES.md](SOURCES.md).
+
+The workbook opens on an Overview. A Filtered out sheet lists every dropped item with its reason, so you can check the filter.
+
+![Overview sheet: funnel from 34 notices to 8 leads](docs/overview.png)
 
 ## Run it on live data
 
-Requires [uv](https://docs.astral.sh/uv/). With a local model through [Ollama](https://ollama.com), nothing leaves your machine:
+Requires [uv](https://docs.astral.sh/uv/). Claude is the default model. Set `ANTHROPIC_API_KEY` (in `.env`, run with `uv run --env-file .env`), or sign in with `ant auth login`; the Anthropic SDK finds either on its own:
+
+```bash
+uv run lead-hunter run -c examples/site-contractor.yaml
+```
+
+The free, local option is a model through [Ollama](https://ollama.com), so nothing leaves your machine:
 
 ```bash
 ollama pull qwen3.5:9b
 uv run lead-hunter run -c examples/site-contractor.yaml --ollama qwen3.5:9b
 ```
-
-Or put an `ANTHROPIC_API_KEY` in `.env` and run with `uv run --env-file .env` to use Claude. Each run writes a dated workbook to `output/`, and a board if you add `--html`. The first SAM.gov run downloads its daily public extract (about 230 MB), cached for 20 hours. Flags, every config option and a cron line for a daily run are in [docs/configuration.md](docs/configuration.md).
+Each run writes a dated workbook to `output/`, and a board if you add `--html`. The first SAM.gov run downloads a public extract (about 230 MB). Flags, every config option and a cron line for a daily run are in [docs/configuration.md](docs/configuration.md).
 
 ## How it works
 
@@ -75,25 +95,18 @@ flowchart LR
     D --> E[HTML board<br/>and Excel workbook]
 ```
 
-The model only reads text and judges fit. Due dates, re-post folding, pay thresholds and dedupe happen in Python, so they are testable and do what the config says. All HTTP obeys `robots.txt` and crawl delays, and SAM.gov is read from its public extract, never scraped. Contact emails, phone numbers and named contacts are scrubbed from every notice. More in [docs/how-it-works.md](docs/how-it-works.md).
+The model only reads text and judges fit. Due dates, re-post folding, pay thresholds and dedupe happen in Python, so they are testable. HTTP obeys `robots.txt` and crawl delays, and SAM.gov is read from its public extract. Contact details are scrubbed from every notice. More in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Point it at your trade and town
 
-1. Copy the closest example and rewrite the profile in your own words, including what you don't do.
-2. Set your state(s) and swap in your NAICS industry codes.
-3. Replace the city source with your town's bid RSS feed or open-data bid list.
-4. Run with `--collect-only` to see what comes in, then with a model.
-5. Read the Filtered out sheet and adjust the profile or keywords.
-
-[docs/adapt-to-your-trade.md](docs/adapt-to-your-trade.md) walks through each step with the site contractor as the worked example. Other examples cover [one town's bid feed](examples/town-bids.yaml), a [small automation agency](examples/agency-leads.yaml), and the [journalism](examples/journalism.yaml) and [freelance developer](examples/freelance-dev.yaml) searches this started as.
+Copy the closest example, rewrite the profile in your own words (including what you don't do), set your state and NAICS codes, swap in your town's bid feed, run with `--collect-only` to see what comes in, then with a model. [docs/adapt-to-your-trade.md](docs/adapt-to-your-trade.md) walks through it. Other examples: [town bids](examples/town-bids.yaml), [agency leads](examples/agency-leads.yaml), [journalism](examples/journalism.yaml), [freelance developer](examples/freelance-dev.yaml).
 
 ## Limitations
 
-- The model makes mistakes both ways and its answers vary between runs. Check the Filtered out sheet.
-- LA RAMP gives titles only, and many town feeds do too, so fit is judged from little text.
-- No scraper: a site without a feed, API or data download isn't covered.
-- No scheduler or email delivery is built in; use cron.
-- Federal video and creative work is thin: expect a handful of leads a week.
+- Both models make mistakes in both directions and answers vary between runs (see the comparison above). Check the Filtered out sheet.
+- LA RAMP and many town feeds give titles only, so fit is judged from little text.
+- No scraper, scheduler or email delivery: use feeds, APIs and cron.
+- Federal video and creative work is thin: a handful of leads a week.
 
 The full list, with cases from the real data, is in [docs/limitations.md](docs/limitations.md).
 
@@ -103,4 +116,4 @@ I set up lead searches like this for small teams through [Tidemill](https://tide
 
 ---
 
-Python 3.11+, httpx, Pydantic, openpyxl, Anthropic SDK or any OpenAI-compatible API (Ollama). Tests: `uv run pytest`. MIT license, copyright (c) 2026 Nelson Ireson.
+Python 3.11+, httpx, Pydantic, openpyxl, Anthropic SDK (default, Claude Haiku 5.5) or any OpenAI-compatible API (Ollama). Tests: `uv run pytest`. MIT license, copyright (c) 2026 Nelson Ireson.

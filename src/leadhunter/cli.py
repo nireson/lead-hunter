@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import sys
 import time
 from collections.abc import Callable, Coroutine
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.resources import files
 from pathlib import Path
@@ -146,14 +148,28 @@ def _apply_ollama(config: AppConfig, model: str | None) -> None:
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     default=None,
     help="Read sources from a saved snapshot (e.g. snapshots/2026-12-08) instead of the "
-    "network, as of the day it was taken. Replays the model answers recorded for this "
-    "config unless --ollama is given. No network, no key.",
+    "network, as of the day it was taken. Replays the recorded model answers (see "
+    "--answers) unless --live or --ollama is given. No network, no key.",
+)
+@click.option(
+    "--answers",
+    "answers_model",
+    metavar="MODEL",
+    default=None,
+    help="With --from-snapshot: which recorded model's answers to replay, e.g. "
+    "claude-haiku-5-5 or qwen3.5-9b. Default: the snapshot's default_answers.",
+)
+@click.option(
+    "--live",
+    is_flag=True,
+    help="With --from-snapshot: call the model in llm: settings (Claude by default; uses "
+    "ANTHROPIC_API_KEY or your 'ant auth login') instead of replaying recorded answers.",
 )
 @click.option(
     "--record",
     is_flag=True,
-    help="With --from-snapshot and --ollama: save the model's answers into the snapshot "
-    "so the run can be replayed offline.",
+    help="With --from-snapshot and --live or --ollama: save the model's answers and token "
+    "usage into the snapshot so the run can be replayed offline.",
 )
 @click.option(
     "--html",
@@ -173,6 +189,8 @@ def run(
     collect_only: bool,
     strict: bool,
     snapshot_dir: Path | None,
+    answers_model: str | None,
+    live: bool,
     record: bool,
     html_path: Path | None,
     ollama_model: str | None,
@@ -189,11 +207,18 @@ def run(
         raise click.ClickException("--html needs a model run; drop --collect-only.")
     if snapshot_dir is not None:
         _run_snapshot(
-            config, config_path, snapshot_dir, output, ollama_model, record, collect_only, html_path
+            config,
+            config_path,
+            snapshot_dir,
+            output,
+            SnapshotModel(ollama_model, live or bool(ollama_model), answers_model),
+            record,
+            collect_only,
+            html_path,
         )
         return
-    if record:
-        raise click.ClickException("--record only works with --from-snapshot.")
+    if record or live or answers_model:
+        raise click.ClickException("--record, --live and --answers only work with --from-snapshot.")
     if collect_only and output is not None:
         click.echo(
             click.style(
@@ -240,12 +265,25 @@ def run(
         raise SystemExit(1)
 
 
+@dataclass(frozen=True)
+class SnapshotModel:
+    """Which model answers a snapshot run: a live one, or recorded answers."""
+
+    ollama: str | None
+    live: bool
+    answers: str | None
+
+
+def _answers_slug(model: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", model)
+
+
 def _run_snapshot(
     config: AppConfig,
     config_path: Path,
     snapshot_dir: Path,
     output: Path | None,
-    ollama_model: str | None,
+    which: SnapshotModel,
     record: bool,
     collect_only: bool,
     html_path: Path | None = None,
@@ -260,17 +298,19 @@ def _run_snapshot(
         )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     now = datetime.fromisoformat(manifest["retrieved_at"]).astimezone(UTC)
-    answers_path = snapshot_dir / "answers" / f"{config_path.stem}.json"
+    default_answers = which.answers or manifest.get("default_answers") or config.llm.model
+    answers_dir = _answers_slug(config.llm.model if which.live else default_answers)
+    answers_path = snapshot_dir / "answers" / answers_dir / f"{config_path.stem}.json"
     config.http.min_delay_seconds = 0  # nothing is fetched from a real host
     extractor: Extractor | None = None
     model_label: str | None = None
-    if record and not ollama_model:
+    if record and not which.live:
         raise click.ClickException(
-            "--record needs --ollama MODEL: it saves a live model's answers."
+            "--record needs --live or --ollama MODEL: it saves a live model's answers."
         )
     if collect_only:
         pass
-    elif ollama_model:
+    elif which.live:
         extractor = _make_extractor(config, today=now.date())
         if record:
             extractor.recorder = {}  # type: ignore[attr-defined]
@@ -283,8 +323,8 @@ def _run_snapshot(
         )
     else:
         raise click.ClickException(
-            f"No recorded answers at {answers_path}. Run once with --ollama MODEL --record, "
-            "or with --ollama MODEL to call the model without saving."
+            f"No recorded answers at {answers_path}. Run once with --live --record "
+            "(or --ollama MODEL --record), or with --live to call the model without saving."
         )
     if output is None and not collect_only:
         output = Path("output") / f"{config_path.stem}-snapshot-{now.date().isoformat()}.xlsx"
@@ -318,7 +358,8 @@ def _run_snapshot(
 
     started = time.monotonic()
     result = _run_async(go)
-    _report(result, collect_only=collect_only, seconds=time.monotonic() - started)
+    seconds = time.monotonic() - started
+    _report(result, collect_only=collect_only, seconds=seconds)
     _write_board(result, config, html_path, now=now, model_label=model_label)
     recorder = getattr(extractor, "recorder", None)
     if record and recorder is not None:
@@ -327,14 +368,31 @@ def _run_snapshot(
             "model": config.llm.model,
             "recorded": datetime.now(UTC).date().isoformat(),
             "config": config_path.name,
-            "note": "Answers a local model gave for each item in this snapshot, saved so the "
+            "note": "Answers the model gave for each item in this snapshot, saved so the "
             "run can be replayed offline. Model-written text, not edited.",
+            "run": _usage_record(extractor, seconds),
             "answers": dict(sorted(recorder.items())),
         }
         answers_path.write_text(json.dumps(saved, indent=1, ensure_ascii=False) + "\n")
         click.echo(click.style(f"Saved {len(recorder)} answers to {answers_path}", fg="green"))
     if result.summary.failed_batches:
         raise SystemExit(1)
+
+
+def _usage_record(extractor: Any, seconds: float) -> dict[str, Any]:
+    """Token usage and wall-clock time of a recorded run, as the API reported them."""
+    record: dict[str, Any] = {
+        "seconds": round(seconds, 1),
+        "input_tokens": extractor.input_tokens,
+        "output_tokens": extractor.output_tokens,
+    }
+    log = getattr(extractor, "usage_log", None)
+    if log is not None:
+        record["calls"] = len(log)
+        record["cache_read_input_tokens"] = extractor.cache_read_tokens
+        record["cache_creation_input_tokens"] = extractor.cache_write_tokens
+        record["usage_per_call"] = log
+    return record
 
 
 def _write_board(
@@ -378,7 +436,8 @@ def _write_board(
 @click.option(
     "--live-llm",
     is_flag=True,
-    help="Send the sample posts to Claude (needs ANTHROPIC_API_KEY) instead of replaying.",
+    help="Send the sample posts to Claude (ANTHROPIC_API_KEY or 'ant auth login') "
+    "instead of replaying.",
 )
 @ollama_option
 @verbose_option

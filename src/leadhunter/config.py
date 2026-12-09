@@ -78,8 +78,9 @@ class LLMSettings(_Strict):
     )
     api_key_env: str | None = Field(
         default=None,
-        description="Environment variable holding the API key. Defaults to ANTHROPIC_API_KEY "
-        "for anthropic; for openai no key is sent unless this is set.",
+        description="Name of an environment variable holding the API key. Unset: anthropic "
+        "uses the SDK's own credentials (ANTHROPIC_API_KEY, or a login from "
+        "`ant auth login`); openai sends no key.",
     )
     reasoning_effort: str | None = Field(
         default=None,
@@ -112,9 +113,7 @@ class LLMSettings(_Strict):
 
     @property
     def key_env(self) -> str | None:
-        if self.api_key_env:
-            return self.api_key_env
-        return "ANTHROPIC_API_KEY" if self.provider == "anthropic" else None
+        return self.api_key_env or None
 
     @property
     def label(self) -> str:
