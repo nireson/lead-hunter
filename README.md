@@ -60,7 +60,7 @@ What I saw reading every lead:
 
 - **Claude fixed qwen's one clear miss:** it kept the brush-clearance bid qwen turned down. It also turned down a cemetery grounds bid for its service-disabled-veteran set-aside, a real catch qwen missed.
 - **Claude's reasons cite the notice** (set-aside, eligibility, due date) and its confidence ran 60% to 90%. qwen scored most items 95%.
-- **Both slip on the video studio:** both kept a nonprofit-only grant, and Claude kept a billboard-only ad buy despite its own reason saying so. 3 of Claude's 6 video leads fit; 3 are a stretch.
+- **Both slip on the video studio:** both kept a nonprofit-only grant, and Claude kept a billboard-only ad buy despite its own reason saying so. 2 of Claude's 6 video leads fit; 4 are a stretch. qwen's reason for keeping Ginnie Mae cites a video mention that is not in the notice.
 - **Site contractor:** 8 of 8 Claude leads are on target, and 9 of 9 for qwen.
 
 Details in [docs/real-runs.md](docs/real-runs.md); sources and licenses in [SOURCES.md](SOURCES.md).

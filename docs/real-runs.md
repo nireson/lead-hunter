@@ -91,14 +91,18 @@ Baldwin Vista, and it wrongly turned down the brush-clearance RFQ, filed as "you
 eligible" because it was a pre-qualification bid. In an earlier run on the same items that I
 didn't record, qwen kept 11, so a 9B model's answers can vary between runs.
 
-**Video studio, Claude: 3 of 6 are what the profile asks for, 3 are a stretch.** Worth a look:
-Ginnie Mae strategic communications (HUD sources-sought notice that names video and media work),
-the Housing Authority of LA's communications and marketing RFQ, and the NEH Media Projects
-forecast. The stretches: the NEA Jazz Masters grant (nonprofits only), NEH Public Humanities
+**Video studio, Claude: 2 of 6 are what the profile asks for, 4 are a stretch.** Worth a look:
+the Housing Authority of LA's communications and marketing RFQ and the NEH Media Projects
+forecast. The stretches: Ginnie Mae strategic communications (a HUD sources-sought notice for
+corporate communications and public affairs; the listing never mentions video or media, and
+Claude's reason says so), the NEA Jazz Masters grant (nonprofits only), NEH Public Humanities
 Projects (eligibility unstated) and the VA billboard ad buy.
 
-**Video studio, qwen3.5:9b: 3 of 5 are what the profile asks for, 2 are a stretch** (the NEA
-grant and Port of Long Beach crisis-communications consulting, which is PR more than production).
+**Video studio, qwen3.5:9b: 2 of 5 are what the profile asks for, 3 are a stretch** (the NEA
+grant, Port of Long Beach crisis-communications consulting, which is PR more than production, and
+Ginnie Mae). qwen's Ginnie Mae reason says the notice "explicitly mentions video/media"; it does
+not. The snapshot row has neither word, so qwen invented that mention.
+
 Of the 11 it turned down, I'd question the VA outreach advertising rejection as billboards only,
 which Claude kept for the same reason it should have rejected. Federal video work is thin: the one
 clear federal video lead, DTRA DOCUSERIES, was posted three times and closed Dec 4, so the code
