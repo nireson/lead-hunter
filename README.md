@@ -15,7 +15,7 @@ git clone https://github.com/nireson/lead-hunter.git && cd lead-hunter && uv syn
 uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08
 ```
 
-Demo board: download [docs/demo/index.html](docs/demo/index.html) and open it in a browser. It is the board below, built by the tool from the committed run, one static file, and its header names the model that scored it. A [video-studio board](docs/demo/video-studio.html) sits beside it, and the local-model versions are in [docs/demo/qwen/](docs/demo/qwen/). Both work on a phone too ([phone view](docs/board-phone.png)).
+**Live demo: [the lead board](https://nireson.github.io/lead-hunter/demo/)**. It is the board below, built by the tool from the committed run, one static file, and its header names the model that scored it. A [video-studio board](https://nireson.github.io/lead-hunter/demo/video-studio.html) sits beside it, and the local-model versions are in [docs/demo/qwen/](docs/demo/qwen/). Both work on a phone too ([phone view](docs/board-phone.png)).
 
 ![Lead board, site-contractor run scored by claude-haiku-5-5: eight open bids](docs/board-desktop.png)
 
