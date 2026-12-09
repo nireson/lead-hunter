@@ -345,6 +345,39 @@ async def test_sdk_credential_error_shows_how_to_sign_in() -> None:
         await extractor.extract(hn_leads())
 
 
+class _ExpiredLoginMessages:
+    async def create(self, **kwargs: Any) -> Any:
+        from anthropic.lib.credentials._workload import WorkloadIdentityError
+
+        raise WorkloadIdentityError("user_oauth refresh failed (HTTP 400): refresh token expired")
+
+    count_tokens = create
+
+
+class _ExpiredLoginClient:
+    messages = _ExpiredLoginMessages()
+
+
+async def test_expired_login_shows_how_to_sign_in_again() -> None:
+    extractor = ClaudeExtractor(LLMSettings(), Profile(), Criteria(), client=_ExpiredLoginClient())
+    with pytest.raises(ExtractionAborted, match="sign-in may have expired"):
+        await extractor.preflight()
+    with pytest.raises(ExtractionAborted, match="ant auth login"):
+        await extractor.extract(hn_leads())
+
+
+def test_expired_login_at_client_construction_is_friendly(monkeypatch: pytest.MonkeyPatch) -> None:
+    import anthropic
+    from anthropic.lib.credentials._workload import WorkloadIdentityError
+
+    def boom(self: object, **kw: object) -> None:
+        raise WorkloadIdentityError("refresh failed")
+
+    monkeypatch.setattr(anthropic.AsyncAnthropic, "__init__", boom)
+    with pytest.raises(ExtractionAborted, match="ant auth login"):
+        ClaudeExtractor(LLMSettings(), Profile(), Criteria())
+
+
 async def test_unrelated_type_error_is_not_swallowed() -> None:
     class Boom:
         class messages:

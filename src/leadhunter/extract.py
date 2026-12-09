@@ -887,6 +887,20 @@ NO_CREDENTIALS = (
 )
 
 
+def _is_expired_login(exc: BaseException) -> bool:
+    """The SDK's failure to refresh an 'ant auth login' session (an AnthropicError, not an
+    APIError). Its class lives in a private module, so import it defensively and fall back to
+    matching the class name if that path moves."""
+    try:
+        from anthropic.lib.credentials._workload import WorkloadIdentityError
+
+        if isinstance(exc, WorkloadIdentityError):
+            return True
+    except ImportError:
+        pass
+    return any(c.__name__ == "WorkloadIdentityError" for c in type(exc).__mro__)
+
+
 class ClaudeExtractor(LLMExtractor):
     """Batches raw leads through the Anthropic Messages API."""
 
@@ -901,7 +915,7 @@ class ClaudeExtractor(LLMExtractor):
     ) -> None:
         super().__init__(settings, profile, criteria, today=today)
         if client is None:
-            from anthropic import AsyncAnthropic, CredentialsError
+            from anthropic import AnthropicError, AsyncAnthropic, CredentialsError
 
             # The SDK's own credential chain decides (ANTHROPIC_API_KEY, or a login made
             # with `ant auth login`). Only an env var the user named in llm.api_key_env
@@ -915,7 +929,9 @@ class ClaudeExtractor(LLMExtractor):
             else:
                 try:
                     client = AsyncAnthropic()
-                except CredentialsError as exc:  # a configured login that can't be used
+                except AnthropicError as exc:  # a configured login that can't be used
+                    if not (isinstance(exc, CredentialsError) or _is_expired_login(exc)):
+                        raise
                     raise ExtractionAborted(
                         f"Claude credentials could not be used. {NO_CREDENTIALS}"
                     ) from exc
@@ -928,13 +944,13 @@ class ClaudeExtractor(LLMExtractor):
     async def preflight(self) -> None:
         """Count tokens for a one-word message (free) so missing credentials or a wrong
         model name stop the run before any source is fetched."""
-        from anthropic import APIError, CredentialsError
+        from anthropic import AnthropicError
 
         try:
             await self.client.messages.count_tokens(
                 model=self.settings.model, messages=[{"role": "user", "content": "hi"}]
             )
-        except (APIError, CredentialsError, TypeError) as exc:
+        except (AnthropicError, TypeError) as exc:
             self._raise_if_fatal(exc)  # anything else is left for the real call to report
 
     def _raise_if_fatal(self, exc: Exception) -> None:
@@ -945,8 +961,13 @@ class ClaudeExtractor(LLMExtractor):
             PermissionDeniedError,
         )
 
+        if _is_expired_login(exc):
+            raise ExtractionAborted(
+                "Claude sign-in could not be refreshed (your sign-in may have expired). "
+                f"{NO_CREDENTIALS}"
+            ) from exc
         if isinstance(exc, CredentialsError):
-            # A configured login (profile) that is missing or expired.
+            # A configured login (profile) that is missing or unreadable.
             raise ExtractionAborted(
                 f"Claude credentials could not be used. {NO_CREDENTIALS}"
             ) from exc
@@ -967,7 +988,7 @@ class ClaudeExtractor(LLMExtractor):
             ) from exc
 
     async def _call(self, user_message: str) -> Reply:
-        from anthropic import APIError, CredentialsError
+        from anthropic import AnthropicError, APIError
 
         try:
             response = await self.client.messages.create(
@@ -980,12 +1001,12 @@ class ClaudeExtractor(LLMExtractor):
                     "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA},
                 },
             )
-        except (CredentialsError, TypeError) as exc:
-            self._raise_if_fatal(exc)
-            raise
         except APIError as exc:
             self._raise_if_fatal(exc)
             return Reply(error=f"Claude API error: {exc}")
+        except (AnthropicError, TypeError) as exc:  # no/unusable credentials, expired login
+            self._raise_if_fatal(exc)
+            raise
 
         usage = getattr(response, "usage", None)
         if usage is not None:
