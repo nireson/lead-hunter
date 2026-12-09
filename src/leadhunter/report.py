@@ -21,7 +21,10 @@ from leadhunter.scrub import scrub_contacts
 STAGE_TEXT = {
     "closed": ("Closed", "past the due date the source itself gives, so the model never saw it"),
     "repost": ("Older copies", "amended or re-posted notices; only the newest is kept"),
-    "keywords": ("Off topic", "none of the source's keywords appear in the notice"),
+    "keywords": (
+        "Off topic",
+        "dropped at collection, before the notices are counted above: none of the source's keywords appear",
+    ),
     "duplicate": ("Duplicates", "the same opportunity seen twice"),
     "model": ("Judged not a fit", "the model read the notice and said no, with its reason"),
     "criteria": ("Missed your criteria", "failed a rule in the config, such as minimum pay"),
@@ -69,7 +72,7 @@ def reasons(lead: Lead, today: date) -> list[str]:
     else:
         out.append("No due date was found, so it is listed last. Check the posting.")
     if lead.lead_type.value != "other":
-        out.append(f"Kind of opportunity: {lead.lead_type.label.lower()}.")
+        out.append(f"Kind of opportunity: {lead.lead_type.label}.")
     if lead.location:
         out.append(f"Place: {lead.location}.")
     if lead.pay_text:
@@ -142,10 +145,16 @@ def _summary_block(leads: list[Lead], rejected: list[Rejection], summary: RunSum
         for s in order
     )
     collected_total = summary.raw_leads if summary else len(leads) + len(rejected)
+    off_topic = sum(s.off_keywords for s in summary.source_stats.values()) if summary else 0
+    funnel = (
+        f"; {off_topic + collected_total} seen, {off_topic} off topic dropped at collection"
+        if off_topic
+        else ""
+    )
     return (
         '<section class="summary">'
         f'<div class="big"><b>{len(leads)}</b> open leads <small>kept from {collected_total} notices '
-        f"collected</small></div>"
+        f"collected{funnel}</small></div>"
         f'<div><h2>By source</h2><ul class="sources">{"".join(rows)}</ul></div>'
         f'<div><h2>Filtered out, and why ({len(rejected)} in all)</h2><ul class="drops">{drops or "<li>Nothing was dropped.</li>"}</ul></div>'
         "</section>"
@@ -255,7 +264,9 @@ main{overflow-wrap:anywhere}
 table{border-collapse:collapse;width:100%;background:var(--card)}
 th,td{text-align:left;vertical-align:top;padding:12px 12px;border-bottom:1px solid var(--rule)}
 thead th{font:600 .78rem/1 Helvetica,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);background:var(--bg);border-bottom:2px solid var(--ink);padding:10px 12px}
-.board thead th{cursor:pointer;user-select:none}
+.board thead th{user-select:none}
+.board thead th button{font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;background:none;border:0;padding:0;cursor:pointer}
+.board thead th button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .board thead th[aria-sort=ascending]::after{content:" \\25B2"}
 .board thead th[aria-sort=descending]::after{content:" \\25BC"}
 .title{font-weight:600}.title a{text-decoration-thickness:1px}
@@ -298,7 +309,7 @@ td[data-label=Source]{color:var(--mut);font-size:.85rem}
 <span class="count" id="count" aria-live="polite"></span>
 </div>
 <table class="board" id="board"><thead><tr>
-<th data-k="0">Fit</th><th data-k="1">Lead</th><th data-k="2" aria-sort="ascending">Due</th><th data-k="3">Agency</th><th data-k="4">Source</th>
+<th data-k="0"><button type="button">Fit</button></th><th data-k="1"><button type="button">Lead</button></th><th data-k="2" aria-sort="ascending"><button type="button">Due</button></th><th data-k="3"><button type="button">Agency</button></th><th data-k="4"><button type="button">Source</button></th>
 </tr></thead><tbody>{{rows}}</tbody></table>
 {{empty}}
 {{rejected}}
@@ -317,7 +328,7 @@ r.hidden=!ok;if(ok)n++;});
 count.textContent=n+" of "+rows.length+" shown";}
 [q,src,typ].forEach(function(el){el.addEventListener("input",apply);});
 [].forEach.call(document.querySelectorAll("#board thead th"),function(th){
-th.addEventListener("click",function(){
+th.querySelector("button").addEventListener("click",function(){
 var k=+th.dataset.k,cur=th.getAttribute("aria-sort"),asc=cur?cur!=="ascending":k!==0;
 [].forEach.call(th.parentNode.children,function(o){o.removeAttribute("aria-sort");});
 th.setAttribute("aria-sort",asc?"ascending":"descending");

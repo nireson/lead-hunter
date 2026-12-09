@@ -17,21 +17,21 @@ uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshot
 
 Want it set up for your business? See [Want this for your team?](#want-this-for-your-team)
 
-Live demo: [docs/demo/](docs/demo/) (will be published on GitHub Pages). It is the board below, built by the tool from the committed 2026-12-08 run; open `docs/demo/index.html` in a browser. A [video-studio board](docs/demo/video-studio.html) sits beside it.
+Demo board: download [docs/demo/index.html](docs/demo/index.html) and open it in a browser. It is the board below, built by the tool from the committed 2026-12-08 run, one static file. A [video-studio board](docs/demo/video-studio.html) sits beside it. Both work on a phone too ([phone view](docs/board-phone.png)).
 
-![The lead board for the real 2026-12-08 site-contractor run: nine open bids with fit, due date, agency and the model's reason, plus counts by source and what was filtered out](docs/board-desktop.png)
+![Lead board for the real 2026-12-08 site-contractor run: nine open bids with fit, due date, agency and the model's reason, plus counts by source and what was dropped](docs/board-desktop.png)
 
-<img src="docs/board-phone.png" alt="The same board on a phone: each lead is a card with its fit, due date and reason" width="240">
+Every run can write a board with `--html board.html`: sortable and filterable by keyboard or mouse, with each lead's reason, a link to the real listing, and counts by source and by drop reason. The same tool made this video-studio board:
 
-Every run can write that board with `--html board.html`: sortable and filterable, each lead's reason and a link to the real public listing, and a header with counts by source and why items were dropped. It is one static file with no server.
+<img src="docs/board-video-studio.png" alt="Lead board for the video-studio profile: five media and communications leads" width="520">
 
-![Terminal: the real video-studio run from the 2026-12-08 snapshot, with counts per source and the funnel from 32 notices to 5 leads](docs/terminal-run.png)
+![Terminal: the real video-studio run, with counts per source and the funnel from 32 notices to 5 leads](docs/terminal-run.png)
 
-*Terminal output of the real command, replayed offline from the committed snapshot (SAM.gov, Grants.gov, NYC City Record, LA RAMP data and the recorded qwen3.5:9b answers); nothing fetched live.*
+*Real command output, replayed offline from the committed snapshot; nothing fetched live.*
 
-The Excel workbook below is the same run in spreadsheet form.
+Each run also writes the same results as an Excel workbook.
 
-![Six steps of the real 2026-12-08 site-contractor run: the config, the run in a terminal, the All leads sheet, the Overview's top leads, the funnel and per-source counts, and the Filtered out sheet](docs/demo.gif)
+![Six steps of the real site-contractor run: config, terminal, All leads, Overview, funnel, Filtered out](docs/demo.gif)
 
 ## Why I built it
 
@@ -46,15 +46,13 @@ Both trade examples ran on public data retrieved 2026-12-08, with a local `qwen3
 | [Site contractor](examples/site-contractor.yaml) | SAM.gov, LA RAMP | 34 | 3 closed, 19 re-posts | 9 |
 | [Video studio](examples/video-studio.yaml) | SAM.gov, Grants.gov, NYC City Record, LA RAMP | 32 | 11 closed, 5 re-posts | 5 |
 
-![All leads sheet from the site-contractor run: nine open site-work bids from the VA, LA Public Works, the Forest Service, NOAA and LA County, with due dates, days left and the model's reason](docs/site-contractor-leads.png)
+![All leads sheet from the site-contractor run: nine open site-work bids with due dates and the model's reason](docs/site-contractor-leads.png)
 
 I checked every lead by hand. All 9 site-contractor leads are on target; the model wrongly turned down one brush-clearance bid. For the video studio, 3 of 5 are what the profile asks for and 2 are a stretch. Details in [docs/real-runs.md](docs/real-runs.md); sources and licenses in [SOURCES.md](SOURCES.md).
 
-![All leads sheet from the video-studio run: five media and communications leads from the NEA, Port of Long Beach, Ginnie Mae, the Housing Authority of LA and the NEH](docs/video-studio-leads.png)
+The workbook opens on an Overview. A Filtered out sheet lists every dropped item with its reason ("closed 2026-12-04 15:00, per source"), so you can check the filter. Columns marked (model) are written by the model.
 
-The workbook opens on an Overview with the top leads, the funnel and counts by source. A Filtered out sheet lists every dropped item with its reason ("closed 2026-12-04 15:00, per source"), so you can check the filter instead of trusting it. Columns marked (model) are written by the model.
-
-![Overview sheet from the site-contractor run: top leads, criteria, the funnel from 34 notices to 9 leads, and counts by source](docs/overview.png)
+![Overview sheet: top leads, the funnel from 34 notices to 9 leads, and counts by source](docs/overview.png)
 
 ## Run it on live data
 
@@ -65,7 +63,7 @@ ollama pull qwen3.5:9b
 uv run lead-hunter run -c examples/site-contractor.yaml --ollama qwen3.5:9b
 ```
 
-Or put an `ANTHROPIC_API_KEY` in `.env` and run with `uv run --env-file .env` to use Claude. Each run writes a dated workbook to `output/`. The first SAM.gov run downloads its daily public extract (about 230 MB), cached for 20 hours. Flags, every config option and a cron line for a daily run are in [docs/configuration.md](docs/configuration.md).
+Or put an `ANTHROPIC_API_KEY` in `.env` and run with `uv run --env-file .env` to use Claude. Each run writes a dated workbook to `output/`, and a board if you add `--html`. The first SAM.gov run downloads its daily public extract (about 230 MB), cached for 20 hours. Flags, every config option and a cron line for a daily run are in [docs/configuration.md](docs/configuration.md).
 
 ## How it works
 
@@ -74,7 +72,7 @@ flowchart LR
     A[Collect<br/>SAM.gov, Grants.gov,<br/>NYC, LA, RSS] --> B[Drop in code<br/>closed, re-posts,<br/>keywords]
     B --> C[Model reads<br/>each notice<br/>vs your profile]
     C --> D[Your criteria<br/>in code, dedupe,<br/>link check]
-    D --> E[Excel workbook]
+    D --> E[HTML board<br/>and Excel workbook]
 ```
 
 The model only reads text and judges fit. Due dates, re-post folding, pay thresholds and dedupe happen in Python, so they are testable and do what the config says. All HTTP obeys `robots.txt` and crawl delays, and SAM.gov is read from its public extract, never scraped. Contact emails, phone numbers and named contacts are scrubbed from every notice. More in [docs/how-it-works.md](docs/how-it-works.md).

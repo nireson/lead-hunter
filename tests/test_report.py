@@ -112,3 +112,20 @@ def test_cli_html_rejects_collect_only(tmp_path: Path) -> None:
          "--html", str(tmp_path / "b.html")],
     )  # fmt: skip
     assert result.exit_code != 0 and "--html needs a model run" in result.output
+
+
+def test_header_sorts_are_real_buttons_and_kind_keeps_its_case() -> None:
+    html = _page()
+    assert html.count('<th data-k="') == 5 and html.count('<button type="button">') == 5
+    lead = make_lead(title="X", url="https://example.org/3")
+    from leadhunter.models import LeadType
+
+    lead.lead_type = LeadType.RFP
+    page = render_html([lead], [], None, title="T", generated=TODAY)
+    assert f"Kind of opportunity: {LeadType.RFP.label}." in page
+
+
+def test_funnel_counts_off_topic_dropped_at_collection() -> None:
+    summary = RunSummary(raw_leads=5, source_stats={"A": SourceStats(leads=5, off_keywords=7)})
+    page = render_html([], [], summary, title="T", generated=TODAY)
+    assert "12 seen, 7 off topic dropped at collection" in page
