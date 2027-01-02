@@ -1,25 +1,28 @@
 # lead-hunter
 
-Every morning, a workbook of open public bids and grants that fit your business, soonest due first, with a line on why each one fits. It reads federal contract notices (SAM.gov), federal grants (Grants.gov), city bid lists (NYC, Los Angeles) and town bid feeds, has a language model judge each notice against a plain-English description of your work, and drops closed bids and duplicate notices in code.
+lead-hunter finds open public bids and grants that fit your business and says why each one fits. It is for small contractors, studios and freelancers who can't check every federal, city and town site themselves.
 
-From the real 2026-12-08 run for a small Southern California site-work contractor, scored by Claude Haiku 5.5 (`claude-haiku-5-5`, run 2026-12-09):
+**[Live demo: the lead board](https://nireson.github.io/lead-hunter/demo/)**
 
-- Brush clearance and weed abatement (LA County Fire), due Dec 8
-- Sidewalk Repair Program, Package 88 (LA Public Works), due Dec 9
-- NWS Hanford weather office landscaping (NOAA), due Dec 15
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/board-top-phone.png">
+  <img src="docs/board-top.png" alt="First three leads on the site-contractor board, each with a fit score, due date and reason: brush clearance (due Dec 8), sidewalk repair (Dec 9), Pacific Crest Trail bridge replacement (Dec 11)">
+</picture>
 
-Replay that run on your machine, offline, with no API key (add `--html board.html` for the board):
+The first three of eight leads from a saved real run of December 8, 2026 for a small Southern California site-work contractor, scored by Claude Haiku 5.5 (`claude-haiku-5-5`) on December 9. The earliest bids have since closed.
+
+Replay that run offline, with no API key (add `--html board.html` for the board):
 
 ```bash
 git clone https://github.com/nireson/lead-hunter.git && cd lead-hunter && uv sync
 uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08
 ```
 
-**Live demo: [the lead board](https://nireson.github.io/lead-hunter/demo/)**. It is the board below, built by the tool from the committed run, one static file, and its header names the model that scored it. A [video-studio board](https://nireson.github.io/lead-hunter/demo/video-studio.html) sits beside it, and the local-model versions are in [docs/demo/qwen/](docs/demo/qwen/). Both work on a phone too ([phone view](docs/board-phone.png)).
+Each run reads federal contract notices (SAM.gov), federal grants (Grants.gov), city bid lists (NYC, Los Angeles) and town bid feeds, has a language model judge each notice against a plain-English description of your work, and drops closed bids and duplicate notices in code. The board lists leads soonest due first. The workbook lists hourly rates first, then bids with stated pay by deadline, then pay not stated.
 
-![Lead board, site-contractor run scored by claude-haiku-5-5: eight open bids](docs/board-desktop.png)
+Also: a [video-studio board](https://nireson.github.io/lead-hunter/demo/video-studio.html) and the local-model versions in [docs/demo/qwen/](docs/demo/qwen/).
 
-Every run can write a board with `--html board.html`: sortable and filterable, with each lead's reason, a link to the listing, and counts by source and drop reason. The video-studio board:
+The board is sortable and filterable, with links to each listing and counts by source and drop reason. The video-studio one:
 
 <img src="docs/board-video-studio.png" alt="Lead board for the video-studio profile: six media and communications leads" width="520">
 
