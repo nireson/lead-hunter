@@ -15,13 +15,17 @@ and LA RAMP; see [SOURCES.md](../SOURCES.md)), replayed offline with the `claude
 recorded on 2026-12-09 when both trade configs were run on that snapshot. `scripts/make_demo.sh`
 regenerates them, and the sample workbooks in `samples/` (the `qwen3.5:9b` ones are in
 `samples/qwen/`), without network access or a model. `scripts/make_board.sh` rebuilds the boards
-in `docs/demo/` and `docs/demo/qwen/`; with `SHOTS=1` it also redraws the board screenshots.
+in `docs/demo/` and `docs/demo/qwen/`; with `SHOTS=1` it also redraws the board screenshots,
+and `SHOTS=top scripts/make_board.sh` redraws only the two close views.
 
 They are not Excel screenshots. `scripts/render_workbook.py` draws each sheet as HTML from the
 workbook's own cells, widths and styles, and headless Chrome screenshots that. The **Why it
 fits (model)** column is written by the language model; everything else shown is from the
 source or computed in code.
 
+- `board-top.png` and `board-top-phone.png`: close views of `demo/index.html` at the top of the
+  README, wide and phone width. They show the title, the run line and the first three leads; the
+  summary panel, filters, later rows, dropped list and footer are left out
 - `demo.gif`: six captioned steps from the site-contractor run
   (`examples/site-contractor.yaml`): the config (an excerpt: profile and sources), the run in a
   terminal, the All leads sheet, the Overview's top leads, the funnel and per-source counts,
