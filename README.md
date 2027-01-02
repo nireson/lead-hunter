@@ -18,7 +18,7 @@ git clone https://github.com/nireson/lead-hunter.git && cd lead-hunter && uv syn
 uv run lead-hunter run -c examples/site-contractor.yaml --from-snapshot snapshots/2026-12-08
 ```
 
-Each run reads federal contract notices (SAM.gov), federal grants (Grants.gov), city bid lists (NYC, Los Angeles) and town bid feeds, has a language model judge each notice against a plain-English description of your work, and drops closed bids and duplicate notices in code. The board lists leads soonest due first. The workbook lists hourly rates first, then bids with stated pay by deadline, then pay not stated.
+lead-hunter can read federal contract notices (SAM.gov), federal grants (Grants.gov), city bid lists (NYC, Los Angeles) and town bid feeds. You pick the sources for each search in its config file; the run shown above used only SAM.gov and Los Angeles bids (LA RAMP). It drops closed bids and duplicate notices in code and has a language model judge the rest against a plain-English description of your work. The board lists leads soonest due first. The workbook lists hourly rates first, then bids with stated pay by deadline, then pay not stated.
 
 Also: a [video-studio board](https://nireson.github.io/lead-hunter/demo/video-studio.html) and the local-model versions in [docs/demo/qwen/](docs/demo/qwen/).
 
